@@ -6,11 +6,12 @@ import { Chip } from '@/components/ui/controls';
 import { Text } from '@/components/ui/Text';
 import type { QuestionnaireDefinition } from '@/types';
 
-function Item({ index, prompt, options, value, onChange }: { index: number; prompt: string; options: { value: number; label: string }[]; value: number | null; onChange: (v: number) => void }) {
+function Item({ index, prompt, options, value, onChange, numbered = true }: { index: number; prompt: string; numbered?: boolean; options: { value: number; label: string }[]; value: number | null; onChange: (v: number) => void }) {
   return (
     <View className="gap-3">
       <Text variant="bodyStrong">
-        {index + 1}. {prompt}
+        {numbered ? `${index + 1}. ` : ''}
+        {prompt}
       </Text>
       <View className="flex-row flex-wrap gap-2">
         {options.map((o) => (
@@ -48,12 +49,15 @@ export function QuestionnaireForm({
             key={i}
             index={i}
             prompt={prompt}
-            options={definition.options}
+            // MDQ items carry their own numbering ("…you felt…", "2. If you…") as printed on the form.
+            numbered={definition.type !== 'MDQ'}
+            options={definition.itemOptions?.[String(i)] ?? definition.options}
             value={answers[i] ?? null}
             onChange={(v) => setAnswers((a) => a.map((x, j) => (j === i ? v : x)))}
           />
         ))}
       </View>
+      {definition.note ? <Text variant="small">{definition.note}</Text> : null}
       {error ? (
         <Text variant="small" className="text-support-ink">
           {error}

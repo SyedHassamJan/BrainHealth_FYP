@@ -23,6 +23,9 @@ Expo SDK 57 · React Native 0.86 · Expo Router · **NativeWind v5 release candi
 src/app/            Expo Router screens
   (auth)/           sign-in, sign-up
   (patient)/        tabs (home, journal, chat, care, profile) + detail screens
+    pathway/        OCD and bipolar pathways: choose, guided questions, summary, mood/energy/sleep chart
+    erp.tsx         the ERP plan the therapist wrote, with practice recording
+    exercise/[id]   classic step exercises and structured pathway activities (one generic form)
 src/api/            Axios client with silent token refresh (client.ts) and the app instance (index.ts)
 src/store/          authStore (Zustand, persisted: tokens in SecureStore, profile in AsyncStorage)
 src/hooks/          React Query hooks per resource (query-key factories, as in the web app)

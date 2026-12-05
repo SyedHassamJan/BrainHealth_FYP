@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Camera, ChartLine, ClipboardList, Mic } from 'lucide-react-native';
+import { Camera, ChartLine, ChevronRight, ClipboardList, Compass, Mic } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { RiskDisclaimer } from '@/components/screening/RiskDisclaimer';
@@ -43,6 +43,17 @@ export default function ScreeningHubScreen() {
     <Screen tabBarSpace>
       <Reveal index={0}>
         <PageHeader title="Screening" subtitle="A gentle check on how you're doing, whenever you'd like." />
+      </Reveal>
+
+      <Reveal index={1}>
+        <Card tone="primary" onPress={() => router.push('/pathway')} accessibilityLabel="Support for a specific concern" className="flex-row items-center gap-4">
+          <IconBubble icon={Compass} tone="lavender" />
+          <View className="flex-1 gap-0.5">
+            <Text variant="bodyStrong">Support for a specific concern</Text>
+            <Text variant="small">Unwanted thoughts and rituals (OCD), or big changes in mood, energy and sleep (bipolar). Guided questions and self-help activities.</Text>
+          </View>
+          <ChevronRight size={18} color={colors.inkSoft} />
+        </Card>
       </Reveal>
 
       <Reveal index={1}>

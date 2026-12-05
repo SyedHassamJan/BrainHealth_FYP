@@ -129,6 +129,9 @@ export interface MoodLog {
   /** Tone of the note from the emotion model. Null: no note, or the model was unavailable. Never replaces `mood`. */
   detectedEmotion?: EmotionLabel | null;
   emotionScore?: number | null;
+  /** Energy 1-10 and hours slept (optional; bipolar pathway chart). */
+  energy?: number | null;
+  sleepHours?: number | null;
   loggedAt: string;
 }
 
@@ -138,6 +141,8 @@ export interface MoodInsights {
   averageIntensity: number;
   emotionBreakdown: Partial<Record<EmotionLabel, number>>;
   dailyAverages: { date: string; averageIntensity: number; logCount: number }[];
+  averageEnergy?: number | null;
+  averageSleepHours?: number | null;
 }
 
 // ---- Chat
@@ -229,6 +234,125 @@ export interface CbtExercise {
   duration?: number | null;
   difficulty: string;
   isActive: boolean;
+  /** Pathway activities only: a repeatable form, its safety note and clinical review status. */
+  slug?: string | null;
+  pathway?: Pathway | null;
+  fields?: ActivityField[] | null;
+  safetyNote?: string | null;
+  reviewStatus?: 'DRAFT' | 'CLINICIAN_REVIEWED' | string;
+}
+
+// ---- Support pathways (OCD, bipolar-related): screening support, never a diagnosis
+export type Pathway = 'OCD' | 'BIPOLAR';
+
+export type FieldKind = 'text' | 'longtext' | 'scale' | 'number' | 'choice' | 'list';
+export interface ActivityField {
+  key: string;
+  label: string;
+  kind: FieldKind;
+  required?: boolean;
+  help?: string;
+  placeholder?: string;
+  min?: number;
+  max?: number;
+  ends?: [string, string];
+  options?: string[];
+  maxItems?: number;
+}
+export type ActivityAnswers = Record<string, string | number | string[]>;
+
+export interface ActivityEntry {
+  id: string;
+  userId: string;
+  exerciseId: string;
+  answers: ActivityAnswers;
+  isCrisis: boolean;
+  createdAt: string;
+  crisisSupport?: string;
+  exercise?: { id: string; title: string; pathway: Pathway | null; fields: ActivityField[] | null };
+}
+
+export interface PathwayQuestion {
+  id: string;
+  text: string;
+  kind: 'choice' | 'text';
+  options?: string[];
+  help?: string;
+}
+export interface PathwayDefinition {
+  pathway: Pathway;
+  name: string;
+  intro: string;
+  questionnaire: QuestionnaireType;
+  questionnaireName: string;
+  questions: PathwayQuestion[];
+  reviewStatus: 'DRAFT' | 'CLINICIAN_REVIEWED';
+}
+export interface PathwayAnswer {
+  questionId: string;
+  choice?: string;
+  text?: string;
+}
+export type NextStepCode = 'information' | 'routine_assessment' | 'prompt_assessment' | 'urgent_support';
+export interface PathwayAssessmentItem {
+  id: string;
+  pathway: Pathway;
+  safetyFlag: boolean;
+  nextStep: NextStepCode;
+  createdAt: string;
+}
+export type SourceLabel = 'PATIENT_REPORTED' | 'GUARDIAN_OBSERVED' | 'AI_GENERATED_SUMMARY' | 'CLINICIAN_REVIEWED';
+export interface PathwaySummary {
+  id: string;
+  pathway: Pathway;
+  pathwayName: string;
+  createdAt: string;
+  title: string;
+  disclaimer: string;
+  patientReport: {
+    source: SourceLabel;
+    answers: { questionId: string; question: string; choice: string | null; text: string | null; skipped: boolean }[];
+  };
+  questionnaire:
+    | { source: SourceLabel; instrument: string; type: QuestionnaireType; takenAt: string; score: number; result: string; subscores?: Record<string, unknown> | null; missing?: undefined }
+    | { source: SourceLabel; instrument: string; type: QuestionnaireType; missing: true };
+  tracking:
+    | { kind: 'activities'; source: SourceLabel; days: number; activities: { exerciseId: string; title: string; entries: number }[] }
+    | { kind: 'mood_energy_sleep'; source: SourceLabel; days: number; checkIns: number; averageEnergy: number | null; averageSleepHours: number | null; shortestSleepHours: number | null; nightsUnder5Hours: number };
+  guardianObservations: { source: SourceLabel; collected: boolean; note: string };
+  safety: { flagged: boolean; message: string };
+  nextStep: { code: NextStepCode; text: string };
+  limitations: string[];
+  contentStatus: 'DRAFT' | 'CLINICIAN_REVIEWED';
+}
+
+export interface ErpStep {
+  description: string;
+  expectedDistress: number;
+}
+export interface ErpProgress {
+  id: string;
+  planId: string;
+  stepIndex: number;
+  distressBefore: number;
+  distressAfter: number;
+  note?: string | null;
+  isCrisis: boolean;
+  createdAt: string;
+  crisisSupport?: string;
+}
+export interface ErpPlan {
+  id: string;
+  patientId: string;
+  therapistId: string;
+  title: string;
+  steps: ErpStep[];
+  instructions?: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  therapist: { id: string; name: string };
+  progress: ErpProgress[];
 }
 
 export interface ExerciseCompletion {
@@ -253,7 +377,7 @@ export interface AppNotification {
 }
 
 // ---- Screening: questionnaires, face/voice/text analysis, fused risk indicator
-export type QuestionnaireType = 'PHQ9' | 'GAD7' | 'OCIR' | 'DASS21';
+export type QuestionnaireType = 'PHQ9' | 'GAD7' | 'OCIR' | 'DASS21' | 'MDQ';
 
 export interface QuestionnaireDefinition {
   type: QuestionnaireType;
@@ -262,6 +386,10 @@ export interface QuestionnaireDefinition {
   instructions: string;
   options: { value: number; label: string }[];
   items: string[];
+  /** Per-item answer options by 0-based index (e.g. MDQ question 3). */
+  itemOptions?: Record<string, { value: number; label: string }[]>;
+  /** Text printed with the published form, shown verbatim. */
+  note?: string;
 }
 
 export interface QuestionnaireResponse {
@@ -271,7 +399,7 @@ export interface QuestionnaireResponse {
   answers: number[];
   score: number;
   severityLabel: string;
-  subscores?: Record<string, number> | null;
+  subscores?: Record<string, unknown> | null;
   createdAt: string;
   /** Present only on the response to a submit (PHQ-9 item 9 or an equivalent crisis item). */
   crisisFlag?: boolean;

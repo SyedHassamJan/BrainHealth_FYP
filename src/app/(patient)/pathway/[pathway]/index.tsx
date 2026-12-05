@@ -1,0 +1,133 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ChartLine, ChevronRight, ClipboardList, ListChecks, MessageCircleQuestion, ShieldCheck } from 'lucide-react-native';
+import { View } from 'react-native';
+
+import { PathwayDisclaimer } from '@/components/pathway/PathwayDisclaimer';
+import { Card } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/controls';
+import { ErrorNote, IconBubble, LoadingState } from '@/components/ui/feedback';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Reveal } from '@/components/ui/motion';
+import { Screen } from '@/components/ui/Screen';
+import { Text } from '@/components/ui/Text';
+import { useMyPathwayAssessments, usePathwayActivities, usePathwayDefinition } from '@/hooks/pathway';
+import { getErrorMessage } from '@/lib/errors';
+import { formatDate } from '@/lib/format';
+import { NEXT_STEP_LABEL } from '@/lib/pathway';
+import { useAppTheme } from '@/theme/ThemeProvider';
+import type { Pathway } from '@/types';
+
+function Row({ icon, title, subtitle, onPress, tone = 'primary' }: { icon: typeof ClipboardList; title: string; subtitle: string; onPress: () => void; tone?: 'primary' | 'lavender' | 'peach' | 'sage' }) {
+  const { colors } = useAppTheme();
+  return (
+    <Card onPress={onPress} accessibilityLabel={title} className="flex-row items-center gap-4">
+      <IconBubble icon={icon} tone={tone} />
+      <View className="flex-1 gap-0.5">
+        <Text variant="bodyStrong">{title}</Text>
+        <Text variant="small">{subtitle}</Text>
+      </View>
+      <ChevronRight size={18} color={colors.inkSoft} />
+    </Card>
+  );
+}
+
+/** One pathway: guided questions, its questionnaire, its activities, and past summaries. */
+export default function PathwayHubScreen() {
+  const { pathway: raw } = useLocalSearchParams<{ pathway: string }>();
+  const pathway = (raw === 'OCD' || raw === 'BIPOLAR' ? raw : undefined) as Pathway | undefined;
+  const router = useRouter();
+  const def = usePathwayDefinition(pathway);
+  const activities = usePathwayActivities(pathway ?? 'OCD');
+  const past = useMyPathwayAssessments();
+
+  if (!pathway) {
+    return (
+      <Screen>
+        <PageHeader back title="Support" />
+        <ErrorNote message="We couldn't find that pathway." />
+      </Screen>
+    );
+  }
+  if (def.isPending) {
+    return (
+      <Screen>
+        <PageHeader back title="Support" />
+        <LoadingState />
+      </Screen>
+    );
+  }
+  if (def.isError || !def.data) {
+    return (
+      <Screen>
+        <PageHeader back title="Support" />
+        <ErrorNote message={getErrorMessage(def.error)} onRetry={() => def.refetch()} />
+      </Screen>
+    );
+  }
+
+  const mine = (past.data ?? []).filter((a) => a.pathway === pathway);
+  let i = 0;
+
+  return (
+    <Screen refreshing={activities.isRefetching} onRefresh={() => { activities.refetch(); past.refetch(); }}>
+      <PageHeader back title={def.data.name} subtitle={def.data.intro} />
+      <PathwayDisclaimer draft={def.data.reviewStatus === 'DRAFT'} />
+
+      <Reveal index={i++}>
+        <Text variant="heading">Start here</Text>
+      </Reveal>
+      <Reveal index={i++}>
+        <View className="gap-3">
+          <Row
+            icon={MessageCircleQuestion}
+            title="Answer a few guided questions"
+            subtitle={`${def.data.questions.length} short questions, one at a time. Skip any you like.`}
+            onPress={() => router.push({ pathname: '/pathway/[pathway]/questions', params: { pathway } })}
+          />
+          <Row
+            icon={ClipboardList}
+            tone="lavender"
+            title={`Questionnaire: ${def.data.questionnaireName}`}
+            subtitle={pathway === 'OCD' ? 'A standard 18-item questionnaire about the past month.' : 'A standard questionnaire about past periods of very high or irritable mood. Optional.'}
+            onPress={() => router.push({ pathname: '/screening/questionnaire/[type]', params: { type: def.data.questionnaire } })}
+          />
+        </View>
+      </Reveal>
+
+      <Reveal index={i++}>
+        <View className="gap-1">
+          <Text variant="heading">Activities</Text>
+          <Text variant="small">Self-help exercises you can fill in as often as you like.</Text>
+        </View>
+      </Reveal>
+      <Reveal index={i++}>
+        <View className="gap-3">
+          {pathway === 'BIPOLAR' ? (
+            <Row icon={ChartLine} tone="sage" title="Mood, Energy and Sleep Chart" subtitle="Built from your daily check-ins on Home." onPress={() => router.push('/pathway/sleep-chart')} />
+          ) : (
+            <Row icon={ShieldCheck} tone="sage" title="My ERP plan" subtitle="Exposure steps written by your therapist, and your practice." onPress={() => router.push('/erp')} />
+          )}
+          {activities.isPending ? <LoadingState /> : null}
+          {activities.isError ? <ErrorNote message={getErrorMessage(activities.error)} onRetry={() => activities.refetch()} /> : null}
+          {activities.data?.map((a) => (
+            <Row key={a.id} icon={ListChecks} tone="peach" title={a.title} subtitle={a.description} onPress={() => router.push(`/exercise/${a.id}`)} />
+          ))}
+        </View>
+      </Reveal>
+
+      {mine.length ? (
+        <Reveal index={i++}>
+          <View className="gap-3">
+            <Text variant="heading">Your summaries</Text>
+            {mine.map((a) => (
+              <Card key={a.id} onPress={() => router.push({ pathname: '/pathway/summary/[id]', params: { id: a.id } })} className="flex-row items-center justify-between gap-3">
+                <Text variant="bodyStrong">{formatDate(a.createdAt)}</Text>
+                <Badge label={NEXT_STEP_LABEL[a.nextStep]} tone={a.nextStep === 'urgent_support' ? 'peach' : 'neutral'} />
+              </Card>
+            ))}
+          </View>
+        </Reveal>
+      ) : null}
+    </Screen>
+  );
+}

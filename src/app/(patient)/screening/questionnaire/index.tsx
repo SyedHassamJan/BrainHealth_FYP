@@ -13,6 +13,7 @@ const INSTRUMENTS: { type: QuestionnaireType; name: string; measures: string }[]
   { type: 'GAD7', name: 'GAD-7', measures: 'Anxiety symptoms' },
   { type: 'OCIR', name: 'OCI-R', measures: 'Obsessive-compulsive symptoms' },
   { type: 'DASS21', name: 'DASS-21', measures: 'Depression, anxiety and stress' },
+  { type: 'MDQ', name: 'MDQ', measures: 'Past periods of very high or irritable mood (bipolar-related)' },
 ];
 
 export default function QuestionnaireChooserScreen() {

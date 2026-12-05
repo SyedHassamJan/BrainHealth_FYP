@@ -32,7 +32,9 @@ export default function QuestionnaireScreen() {
                 Submitted
               </Text>
               <Text variant="small" className="text-center">
-                {definition.data?.name ?? type} · Severity: {saved.severityLabel} · Score: {saved.score}
+                {type === 'MDQ'
+                  ? `${definition.data?.name ?? type} · ${saved.score} of 13 experiences`
+                  : `${definition.data?.name ?? type} · Severity: ${saved.severityLabel} · Score: ${saved.score}`}
               </Text>
             </View>
           </Reveal>
@@ -41,10 +43,23 @@ export default function QuestionnaireScreen() {
               <SupportBanner message={saved.crisisSupport} />
             </Reveal>
           ) : null}
-          <Reveal index={2}>
+          {type === 'MDQ' ? (
+            <Reveal index={2}>
+              <Card tone="lavender" className="gap-1">
+                <Text variant="label">A SCREENING RESULT, NOT A DIAGNOSIS</Text>
+                <Text variant="small">
+                  {saved.severityLabel === 'Further professional assessment suggested'
+                    ? 'Your answers suggest that talking to a qualified mental health professional may be helpful. Only a personal evaluation by a doctor can tell what these experiences mean.'
+                    : 'Your answers did not meet the screening criteria. If you are still worried about changes in your mood or energy, a professional can help.'}
+                </Text>
+              </Card>
+            </Reveal>
+          ) : null}
+          <Reveal index={3}>
             <View className="gap-3">
-              <Button title="Get my risk indicator" onPress={() => router.replace('/screening/results')} />
-              <Button title="Done" variant="ghost" onPress={() => router.push('/screening')} />
+              {/* MDQ is not part of the fused risk indicator: it is a screening aid only. */}
+              {type !== 'MDQ' ? <Button title="Get my risk indicator" onPress={() => router.replace('/screening/results')} /> : null}
+              <Button title="Done" variant="ghost" onPress={() => router.back()} />
             </View>
           </Reveal>
         </View>

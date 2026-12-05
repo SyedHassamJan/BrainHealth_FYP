@@ -15,8 +15,11 @@ export function useMoodInsights() {
 export function useLogMood() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { mood: EmotionLabel; intensity: number; note?: string }) =>
+    mutationFn: async (input: { mood: EmotionLabel; intensity: number; note?: string; energy?: number; sleepHours?: number }) =>
       (await api.post<MoodLog>('/mood', input)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: moodKeys.insights }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: moodKeys.insights });
+      queryClient.invalidateQueries({ queryKey: ['pathway', 'sleep'] });
+    },
   });
 }
