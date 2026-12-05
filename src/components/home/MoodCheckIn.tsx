@@ -97,7 +97,22 @@ export function MoodCheckIn() {
     );
   }
 
-  if (log.isSuccess) return <CheckInSummary log={log.data} onAgain={reset} />;
+  if (log.isSuccess) {
+    return (
+      <View className="gap-3">
+        {/* Several short nights this week: a gentle note, never an alarm (a person has been asked to check in). */}
+        {log.data.sleepNotice ? (
+          <Card tone="lavender" className="gap-1">
+            <Text variant="label">ABOUT YOUR SLEEP</Text>
+            <Text variant="small" className="text-ink">
+              {log.data.sleepNotice}
+            </Text>
+          </Card>
+        ) : null}
+        <CheckInSummary log={log.data} onAgain={reset} />
+      </View>
+    );
+  }
 
   return (
     <Card className="gap-5">

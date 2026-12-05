@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight, Compass, HeartHandshake, LogOut, Phone, UserPen, Users } from 'lucide-react-native';
+import { Bell, ChevronRight, Compass, HeartHandshake, LogOut, Phone, ShieldCheck, UserPen, Users } from 'lucide-react-native';
 import type { ComponentType } from 'react';
 import { Alert, Linking, View } from 'react-native';
 
@@ -68,7 +68,8 @@ export default function ProfileScreen() {
         <TourTarget id="profile.settings">
         <View className="gap-3">
           <Row icon={UserPen} label="Your details" detail="Name, phone and a little about you" onPress={() => router.push('/profile-edit')} />
-          <Row icon={Users} tone="lavender" label="Guardian" detail={guardian ? `Weekly summary goes to ${guardian.guardianName || guardian.guardianEmail}` : 'Someone you trust who can receive a weekly summary'} onPress={() => router.push('/guardian')} />
+          <Row icon={Users} tone="lavender" label="Guardian" detail={guardian ? `${guardian.guardianName || guardian.guardianEmail}: weekly summary, invite and what they see` : 'Someone you trust who can receive a weekly summary'} onPress={() => router.push('/guardian')} />
+          <Row icon={ShieldCheck} label="Privacy and sharing" detail="Who you share with, and who has looked at your records" onPress={() => router.push('/privacy')} />
           <Row icon={Bell} tone="peach" label="Notifications" detail={unread > 0 ? `${unread} new` : 'You are all caught up'} onPress={() => router.push('/notifications')} />
         </View>
         </TourTarget>

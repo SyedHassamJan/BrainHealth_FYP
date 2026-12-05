@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChartLine, ChevronRight, ClipboardList, ListChecks, MessageCircleQuestion, ShieldCheck } from 'lucide-react-native';
 import { View } from 'react-native';
 
+import { LText, LanguageToggle, useContentLanguage } from '@/components/pathway/Language';
 import { PathwayDisclaimer } from '@/components/pathway/PathwayDisclaimer';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/controls';
@@ -39,6 +40,7 @@ export default function PathwayHubScreen() {
   const def = usePathwayDefinition(pathway);
   const activities = usePathwayActivities(pathway ?? 'OCD');
   const past = useMyPathwayAssessments();
+  const urdu = useContentLanguage() === 'ur';
 
   if (!pathway) {
     return (
@@ -70,7 +72,9 @@ export default function PathwayHubScreen() {
 
   return (
     <Screen refreshing={activities.isRefetching} onRefresh={() => { activities.refetch(); past.refetch(); }}>
-      <PageHeader back title={def.data.name} subtitle={def.data.intro} />
+      <PageHeader back title={def.data.name} subtitle={urdu ? undefined : def.data.intro} />
+      {urdu ? <LText variant="body" ur={def.data.ur?.intro}>{def.data.intro}</LText> : null}
+      <LanguageToggle />
       <PathwayDisclaimer draft={def.data.reviewStatus === 'DRAFT'} />
 
       <Reveal index={i++}>
@@ -110,7 +114,7 @@ export default function PathwayHubScreen() {
           {activities.isPending ? <LoadingState /> : null}
           {activities.isError ? <ErrorNote message={getErrorMessage(activities.error)} onRetry={() => activities.refetch()} /> : null}
           {activities.data?.map((a) => (
-            <Row key={a.id} icon={ListChecks} tone="peach" title={a.title} subtitle={a.description} onPress={() => router.push(`/exercise/${a.id}`)} />
+            <Row key={a.id} icon={ListChecks} tone="peach" title={(urdu && a.translations?.ur?.title) || a.title} subtitle={(urdu && a.translations?.ur?.description) || a.description} onPress={() => router.push(`/exercise/${a.id}`)} />
           ))}
         </View>
       </Reveal>
@@ -122,7 +126,10 @@ export default function PathwayHubScreen() {
             {mine.map((a) => (
               <Card key={a.id} onPress={() => router.push({ pathname: '/pathway/summary/[id]', params: { id: a.id } })} className="flex-row items-center justify-between gap-3">
                 <Text variant="bodyStrong">{formatDate(a.createdAt)}</Text>
-                <Badge label={NEXT_STEP_LABEL[a.nextStep]} tone={a.nextStep === 'urgent_support' ? 'peach' : 'neutral'} />
+                <View className="flex-row flex-wrap justify-end gap-2">
+                  {a.reviewStatus === 'REVIEWED' ? <Badge label="Reviewed" tone="sage" /> : null}
+                  <Badge label={NEXT_STEP_LABEL[a.nextStep]} tone={a.nextStep === 'urgent_support' ? 'peach' : 'neutral'} />
+                </View>
               </Card>
             ))}
           </View>

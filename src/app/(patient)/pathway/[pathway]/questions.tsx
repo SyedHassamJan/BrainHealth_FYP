@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Fade } from '@/components/ui/motion';
 import { Screen } from '@/components/ui/Screen';
 import { TextField } from '@/components/ui/TextField';
-import { Text } from '@/components/ui/Text';
+import { LText, LanguageToggle, useContentLanguage } from '@/components/pathway/Language';
 import { usePathwayDefinition, useSubmitPathway } from '@/hooks/pathway';
 import { getErrorMessage } from '@/lib/errors';
 import { toAnswers, type DraftAnswer } from '@/lib/pathway';
@@ -29,6 +29,7 @@ export default function PathwayQuestionsScreen() {
   const submit = useSubmitPathway(pathway);
   const [index, setIndex] = useState(0);
   const [draft, setDraft] = useState<Record<string, DraftAnswer>>({});
+  const lang = useContentLanguage();
 
   if (def.isPending) {
     return (
@@ -65,27 +66,38 @@ export default function PathwayQuestionsScreen() {
         <View className="h-full rounded-full bg-primary" style={{ width: `${((index + 1) / questions.length) * 100}%` }} />
       </View>
 
+      {index === 0 ? <LanguageToggle /> : null}
+
       <Fade key={q.id}>
         <Card className="gap-5 p-5">
-          <Text variant="heading">{q.text}</Text>
+          <LText variant="heading" ur={q.ur?.text}>{q.text}</LText>
           {q.help ? (
             <Card tone="support" className="p-4">
-              <Text variant="small" className="text-support-ink">
+              <LText variant="small" className="text-support-ink" ur={q.ur?.help}>
                 {q.help}
-              </Text>
+              </LText>
             </Card>
           ) : null}
           {q.kind === 'choice' ? (
-            <View className="flex-row flex-wrap gap-2">
-              {q.options?.map((o) => (
-                <Chip key={o} label={o} selected={a.choice === o} onPress={() => set({ choice: a.choice === o ? undefined : o })} />
+            <View className={lang === 'ur' ? 'flex-row-reverse flex-wrap gap-2' : 'flex-row flex-wrap gap-2'}>
+              {/* The label may be Urdu; the saved value is always the English option. */}
+              {q.options?.map((o, i) => (
+                <Chip key={o} label={(lang === 'ur' && q.ur?.options?.[i]) || o} selected={a.choice === o} onPress={() => set({ choice: a.choice === o ? undefined : o })} />
               ))}
             </View>
           ) : null}
           <TextField
             value={a.text ?? ''}
             onChangeText={(text) => set({ text })}
-            placeholder={q.kind === 'text' ? 'In your own words…' : 'Anything you would like to add? (optional)'}
+            placeholder={
+              lang === 'ur'
+                ? q.kind === 'text'
+                  ? 'اپنے الفاظ میں… (اردو، رومن اردو یا انگریزی)'
+                  : 'کچھ اور بتانا چاہیں؟ (اختیاری)'
+                : q.kind === 'text'
+                  ? 'In your own words…'
+                  : 'Anything you would like to add? (optional)'
+            }
             multiline
           />
         </Card>

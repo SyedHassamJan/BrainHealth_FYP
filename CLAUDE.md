@@ -15,7 +15,7 @@ React Native (Expo SDK 57) app for the NestJS API in `../backend`. Read `../SYST
 ## API facts that differ from what you might assume
 
 - `/auth/refresh` reads the refresh token from the JSON body field `refresh` (not a Bearer header).
-- Signup has no `role` field (everyone becomes a PATIENT); it returns no tokens, so sign in right after.
+- Signup from the app sends no `role` (PATIENT); it returns no tokens, so sign in right after. Therapists and guardians sign up on the website (a guardian needs the patient's invite code).
 - Journal: `content` has no minimum length (just non-empty); `title` is at most 100 characters (enforced in `JournalForm`).
 - `PATCH /user/profile` returns only base user fields; refetch `/user/profile` for the sub-profile. `patientProfile.dateOfBirth` may be a bare date or a full ISO timestamp; a nonsense value is a 400.
 - Booking uses the therapist's **user** id (`therapist.user.id`); reviews use the **profile** id (`therapist.id`).

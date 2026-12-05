@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Share, View } from 'react-native';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/Button';
@@ -11,9 +11,12 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Screen } from '@/components/ui/Screen';
 import { TextField } from '@/components/ui/TextField';
 import { Text } from '@/components/ui/Text';
+import { Badge, Checkbox } from '@/components/ui/controls';
+import { useCreateGuardianInvite, useGuardianAccess, useRemoveGuardianAccess, useSetGuardianPermissions } from '@/hooks/guardian';
 import { useProfile, useSetGuardian } from '@/hooks/profile';
 import { getErrorMessage } from '@/lib/errors';
-import type { GuardianLink } from '@/types';
+import { formatDate } from '@/lib/format';
+import type { GuardianLink, GuardianPermissionKey } from '@/types';
 
 const schema = z.object({
   guardianEmail: z.string().min(1, 'Please enter their email').email('That email does not look quite right'),
@@ -23,8 +26,7 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-function GuardianForm({ current }: { current?: GuardianLink | null }) {
-  const router = useRouter();
+function GuardianForm({ current, onSaved }: { current?: GuardianLink | null; onSaved: () => void }) {
   const save = useSetGuardian();
   const { control, handleSubmit } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -44,7 +46,7 @@ function GuardianForm({ current }: { current?: GuardianLink | null }) {
         ...(v.guardianPhone ? { guardianPhone: v.guardianPhone } : {}),
         ...(v.relationship ? { relationship: v.relationship } : {}),
       },
-      { onSuccess: () => router.back() },
+      { onSuccess: onSaved },
     );
 
   return (
@@ -75,13 +77,159 @@ function GuardianForm({ current }: { current?: GuardianLink | null }) {
   );
 }
 
+/** What the guardian may see: the patient ticks categories. Private content is never on the list. */
+function SharingCard() {
+  const q = useGuardianAccess();
+  const save = useSetGuardianPermissions();
+  // null = not edited yet, so the saved choice shows.
+  const [edited, setChosen] = useState<GuardianPermissionKey[] | null>(null);
+  const saved = q.data?.link?.permissions ?? [];
+  const chosen = edited ?? saved;
+  if (!q.data?.link) return null;
+  const changed = [...chosen].sort().join() !== [...saved].sort().join();
+  return (
+    <Card className="gap-4">
+      <View className="gap-1">
+        <Text variant="heading">What they can see</Text>
+        <Text variant="small">Only summaries. Your journal, chats, check-in notes and questionnaire answers are never shared with a guardian.</Text>
+      </View>
+      {q.data.permissionOptions.map((o) => (
+        <View key={o.key} className="gap-1">
+          <Checkbox
+            label={o.label}
+            checked={chosen.includes(o.key)}
+            onChange={(on) => setChosen(on ? [...chosen, o.key] : chosen.filter((k) => k !== o.key))}
+          />
+          <Text variant="small" className="pl-9">
+            {o.detail}
+          </Text>
+        </View>
+      ))}
+      {save.isError ? <ErrorNote message={getErrorMessage(save.error)} /> : null}
+      {changed ? <Button title="Save what they can see" loading={save.isPending} onPress={() => save.mutate(chosen)} /> : null}
+      {!changed && save.isSuccess ? <Text variant="small">Saved. You can change this any time.</Text> : null}
+    </Card>
+  );
+}
+
+/** Invite the guardian to their own account (website), or remove their access. */
+function AccountCard() {
+  const q = useGuardianAccess();
+  const invite = useCreateGuardianInvite();
+  const remove = useRemoveGuardianAccess();
+  const link = q.data?.link;
+  if (q.isPending) return <LoadingState />;
+  if (q.isError) return <ErrorNote message={getErrorMessage(q.error)} onRetry={() => q.refetch()} />;
+  if (!link) return null;
+  const who = link.guardianName || link.guardianEmail;
+
+  if (link.account) {
+    return (
+      <Card className="gap-3">
+        <View className="flex-row items-center justify-between">
+          <Text variant="heading">Their account</Text>
+          <Badge label="Joined" tone="sage" />
+        </View>
+        <Text variant="small">
+          {link.account.name ?? who} joined{link.account.acceptedAt ? ` on ${formatDate(link.account.acceptedAt)}` : ''}. They see only what you ticked above, and can add things they notice.
+        </Text>
+        {remove.isError ? <ErrorNote message={getErrorMessage(remove.error)} /> : null}
+        <Button
+          title="Remove their access"
+          variant="ghost"
+          loading={remove.isPending}
+          onPress={() =>
+            Alert.alert('Remove access?', `${link.account?.name ?? who} will no longer see anything in BrainHealth. The weekly email continues unless you change the details above.`, [
+              { text: 'Keep', style: 'cancel' },
+              { text: 'Remove', style: 'destructive', onPress: () => remove.mutate() },
+            ])
+          }
+        />
+      </Card>
+    );
+  }
+
+  const code = link.invite?.code;
+  return (
+    <Card className="gap-3">
+      <Text variant="heading">Invite them to BrainHealth</Text>
+      <Text variant="small">
+        They can have their own guardian account on the BrainHealth website, see what you choose to share, and note changes they notice (for example in your sleep). Give them a one-time code.
+      </Text>
+      {code ? (
+        <View className="gap-2 rounded-2xl bg-sunken p-4">
+          <Text variant="label">INVITE CODE</Text>
+          <Text variant="title" selectable accessibilityLabel={`Invite code ${code.split('').join(' ')}`} style={{ letterSpacing: 4 }}>
+            {code}
+          </Text>
+          <Text variant="small">
+            Valid until {formatDate(link.invite!.expiresAt)}. We also emailed it to {link.guardianEmail}. They sign up on the website as a Guardian and enter it.
+          </Text>
+          <Button
+            title="Share the code"
+            variant="soft"
+            compact
+            onPress={() => Share.share({ message: `My BrainHealth guardian invite code is ${code}. Sign up as a Guardian on the BrainHealth website and enter it. It is valid for 7 days.` })}
+          />
+        </View>
+      ) : null}
+      {invite.isError ? <ErrorNote message={getErrorMessage(invite.error)} /> : null}
+      <Button title={code ? 'Make a new code' : 'Create an invite code'} variant={code ? 'ghost' : 'primary'} loading={invite.isPending} onPress={() => invite.mutate()} />
+    </Card>
+  );
+}
+
+function Observations() {
+  const q = useGuardianAccess();
+  const items = q.data?.observations ?? [];
+  if (!items.length) return null;
+  return (
+    <Card className="gap-3">
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <Text variant="heading">What your guardian noticed</Text>
+        <Badge label="Guardian observations" tone="neutral" />
+      </View>
+      <Text variant="small">Their view of things they could see. It is kept separate from what you tell us yourself.</Text>
+      {items.map((o) => (
+        <View key={o.id} className="gap-0.5 border-t border-line pt-3">
+          <Text variant="small">
+            {o.categoryLabel} · {formatDate(o.observedOn)}
+          </Text>
+          <Text variant="body">{o.description}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 export default function GuardianScreen() {
   const q = useProfile();
+  const [editing, setEditing] = useState(false);
+  const current = q.data?.guardianLink;
   return (
     <Screen>
       <View className="gap-6">
-        <PageHeader back title="Guardian" subtitle="A trusted person who receives a weekly summary." />
-        {q.isLoading ? <LoadingState /> : q.isError ? <ErrorNote message={getErrorMessage(q.error)} onRetry={() => q.refetch()} /> : <GuardianForm current={q.data?.guardianLink} />}
+        <PageHeader back title="Guardian" subtitle="A trusted person: a weekly email summary, and if you like, their own account." />
+        {q.isLoading ? (
+          <LoadingState />
+        ) : q.isError ? (
+          <ErrorNote message={getErrorMessage(q.error)} onRetry={() => q.refetch()} />
+        ) : !current || editing ? (
+          <GuardianForm current={current} onSaved={() => setEditing(false)} />
+        ) : (
+          <>
+            <Card className="gap-2">
+              <Text variant="heading">{current.guardianName || current.guardianEmail}</Text>
+              <Text variant="small">
+                {[current.relationship, current.guardianEmail].filter(Boolean).join(' · ')}. Receives a weekly email summary.
+              </Text>
+              <Button title="Edit details" variant="ghost" compact onPress={() => setEditing(true)} />
+            </Card>
+            <SharingCard />
+            <AccountCard />
+            <Observations />
+          </>
+        )}
       </View>
     </Screen>
   );

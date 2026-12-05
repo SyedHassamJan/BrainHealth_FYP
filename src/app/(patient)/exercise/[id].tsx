@@ -14,6 +14,7 @@ import { Screen } from '@/components/ui/Screen';
 import { TextField } from '@/components/ui/TextField';
 import { Text } from '@/components/ui/Text';
 import { ActivityForm, EntryView } from '@/components/pathway/ActivityForm';
+import { LanguageToggle, urduStyle, useContentLanguage } from '@/components/pathway/Language';
 import { useCompleteExercise, useExercise, useMyCompletions } from '@/hooks/care';
 import { useActivityEntries, useAddActivityEntry } from '@/hooks/pathway';
 import type { CbtExercise } from '@/types';
@@ -26,21 +27,24 @@ function StructuredActivity({ exercise: e }: { exercise: CbtExercise }) {
   const add = useAddActivityEntry(e.id);
   const [formKey, setFormKey] = useState(0);
   const fields = e.fields ?? [];
+  const ur = useContentLanguage() === 'ur' ? (e.translations?.ur ?? undefined) : undefined;
+  const us = (v: 'body' | 'small') => (ur ? urduStyle(v) : undefined);
 
   return (
     <Screen>
       <View className="gap-6">
-        <PageHeader back title={e.title} />
+        <PageHeader back title={ur?.title || e.title} />
+        {e.translations?.ur ? <LanguageToggle /> : null}
         <View className="flex-row flex-wrap gap-2">
           <Badge label={e.category} tone="primary" />
           {e.duration ? <Badge label={`${e.duration} min`} tone="neutral" /> : null}
           {e.reviewStatus === 'DRAFT' ? <Badge label="Draft: awaiting clinician review" tone="neutral" /> : null}
         </View>
-        <Text variant="body" className="text-ink-soft">{e.description}</Text>
+        <Text variant="body" className="text-ink-soft" style={us('body')}>{ur?.description || e.description}</Text>
         {e.steps.length ? (
           <View className="gap-1.5">
-            {e.steps.map((s, i) => (
-              <Text key={i} variant="small">
+            {(ur?.steps ?? e.steps).map((s, i) => (
+              <Text key={i} variant="small" style={us('small')}>
                 {i + 1}. {s}
               </Text>
             ))}
@@ -48,8 +52,8 @@ function StructuredActivity({ exercise: e }: { exercise: CbtExercise }) {
         ) : null}
         {e.safetyNote ? (
           <Card tone="lavender" className="gap-1">
-            <Text variant="label">PLEASE NOTE</Text>
-            <Text variant="small">{e.safetyNote}</Text>
+            <Text variant="label">{ur ? 'براہِ کرم نوٹ کریں' : 'PLEASE NOTE'}</Text>
+            <Text variant="small" style={us('small')}>{ur?.safetyNote || e.safetyNote}</Text>
           </Card>
         ) : null}
 
@@ -71,6 +75,7 @@ function StructuredActivity({ exercise: e }: { exercise: CbtExercise }) {
             <ActivityForm
               key={formKey}
               fields={fields}
+              ur={ur}
               submitting={add.isPending}
               error={add.isError ? getErrorMessage(add.error, "We couldn't save this. Your answers are still here, please try again.") : undefined}
               onSubmit={(answers) => add.mutate(answers)}
@@ -86,7 +91,7 @@ function StructuredActivity({ exercise: e }: { exercise: CbtExercise }) {
           {entries.data?.map((en) => (
             <Card key={en.id} className="gap-3">
               <Text variant="label">{formatDate(en.createdAt, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</Text>
-              <EntryView fields={fields} answers={en.answers} />
+              <EntryView fields={fields} answers={en.answers} ur={ur} />
             </Card>
           ))}
         </View>

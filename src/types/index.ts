@@ -132,6 +132,8 @@ export interface MoodLog {
   /** Energy 1-10 and hours slept (optional; bipolar pathway chart). */
   energy?: number | null;
   sleepHours?: number | null;
+  /** Present when several short nights were logged this week (a person was asked to check in). */
+  sleepNotice?: string;
   loggedAt: string;
 }
 
@@ -240,7 +242,18 @@ export interface CbtExercise {
   fields?: ActivityField[] | null;
   safetyNote?: string | null;
   reviewStatus?: 'DRAFT' | 'CLINICIAN_REVIEWED' | string;
+  /** Display-only Urdu text (draft translation). Answers stay keyed to the English fields and options. */
+  translations?: { ur?: ActivityTranslation } | null;
 }
+export interface ActivityTranslation {
+  title: string;
+  description: string;
+  safetyNote: string;
+  steps: string[];
+  status?: string;
+  fields: Record<string, { label: string; help?: string; placeholder?: string; options?: string[]; ends?: [string, string] }>;
+}
+export type ContentLanguage = 'en' | 'ur';
 
 // ---- Support pathways (OCD, bipolar-related): screening support, never a diagnosis
 export type Pathway = 'OCD' | 'BIPOLAR';
@@ -278,6 +291,8 @@ export interface PathwayQuestion {
   kind: 'choice' | 'text';
   options?: string[];
   help?: string;
+  /** Urdu display text; options[i] in Urdu is ur.options[i] (the English value is what gets saved). */
+  ur?: { text: string | null; help: string | null; options?: string[] };
 }
 export interface PathwayDefinition {
   pathway: Pathway;
@@ -287,6 +302,7 @@ export interface PathwayDefinition {
   questionnaireName: string;
   questions: PathwayQuestion[];
   reviewStatus: 'DRAFT' | 'CLINICIAN_REVIEWED';
+  ur?: { name: string; intro: string; status: string; note: string };
 }
 export interface PathwayAnswer {
   questionId: string;
@@ -300,6 +316,8 @@ export interface PathwayAssessmentItem {
   safetyFlag: boolean;
   nextStep: NextStepCode;
   createdAt: string;
+  reviewStatus?: 'PENDING' | 'REVIEWED';
+  reviewedAt?: string | null;
 }
 export type SourceLabel = 'PATIENT_REPORTED' | 'GUARDIAN_OBSERVED' | 'AI_GENERATED_SUMMARY' | 'CLINICIAN_REVIEWED';
 export interface PathwaySummary {
@@ -319,11 +337,42 @@ export interface PathwaySummary {
   tracking:
     | { kind: 'activities'; source: SourceLabel; days: number; activities: { exerciseId: string; title: string; entries: number }[] }
     | { kind: 'mood_energy_sleep'; source: SourceLabel; days: number; checkIns: number; averageEnergy: number | null; averageSleepHours: number | null; shortestSleepHours: number | null; nightsUnder5Hours: number };
-  guardianObservations: { source: SourceLabel; collected: boolean; note: string };
+  guardianObservations: { source: SourceLabel; collected: boolean; note: string; days?: number; items?: GuardianObservation[] };
+  clinicianReview?: { source: SourceLabel; status: 'PENDING' | 'REVIEWED'; reviewerName: string | null; reviewedAt: string | null; note: string | null };
   safety: { flagged: boolean; message: string };
-  nextStep: { code: NextStepCode; text: string };
+  nextStep: { code: NextStepCode; text: string; textUr?: string };
   limitations: string[];
   contentStatus: 'DRAFT' | 'CLINICIAN_REVIEWED';
+}
+
+export interface GuardianObservation {
+  id: string;
+  source: 'GUARDIAN_OBSERVED';
+  category: string;
+  categoryLabel: string;
+  description: string;
+  observedOn: string;
+  isCrisis: boolean;
+  createdAt: string;
+  guardianName: string;
+  relationship: string | null;
+}
+export type GuardianPermissionKey = 'MOOD_SLEEP' | 'PATHWAY_NEXT_STEPS' | 'ACTIVITY_PROGRESS' | 'APPOINTMENTS';
+export interface GuardianAccess {
+  link: {
+    guardianName: string | null;
+    guardianEmail: string;
+    relationship: string | null;
+    account: { name: string | null; acceptedAt: string | null } | null;
+    invite: { code: string; expiresAt: string } | null;
+    permissions: GuardianPermissionKey[];
+  } | null;
+  permissionOptions: { key: GuardianPermissionKey; label: string; detail: string }[];
+  observations: GuardianObservation[];
+}
+export interface PrivacyOverview {
+  accessLog: { id: string; at: string; actorName: string; actorRole: string | null; description: string; outcome: string }[];
+  consents: { id: string; type: 'GUARDIAN_SHARING' | 'THERAPIST_SHARING'; withName: string; items: string[]; version: string; grantedAt: string; revokedAt: string | null; active: boolean }[];
 }
 
 export interface ErpStep {

@@ -30,7 +30,10 @@ export function useSetGuardian() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: SetGuardianInput) => (await api.post<GuardianLink>('/user/guardian', input)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: profileKeys.me }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: profileKeys.me });
+      queryClient.invalidateQueries({ queryKey: ['guardian'] });
+    },
   });
 }
 

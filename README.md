@@ -25,6 +25,8 @@ src/app/            Expo Router screens
   (patient)/        tabs (home, journal, chat, care, profile) + detail screens
     pathway/        OCD and bipolar pathways: choose, guided questions, summary, mood/energy/sleep chart
     erp.tsx         the ERP plan the therapist wrote, with practice recording
+    guardian.tsx    guardian details, what they may see, invite code, their observations
+    privacy.tsx     sharing history (consents) and who looked at the records
     exercise/[id]   classic step exercises and structured pathway activities (one generic form)
 src/api/            Axios client with silent token refresh (client.ts) and the app instance (index.ts)
 src/store/          authStore (Zustand, persisted: tokens in SecureStore, profile in AsyncStorage)

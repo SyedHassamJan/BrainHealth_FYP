@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 
+import { LText } from '@/components/pathway/Language';
 import { PathwayDisclaimer } from '@/components/pathway/PathwayDisclaimer';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -73,7 +74,7 @@ export default function PathwaySummaryScreen() {
         <Reveal index={i++}>
           <Card tone="primary" className="gap-2">
             <Text variant="label">SUGGESTED NEXT STEP</Text>
-            <Text variant="body">{s.nextStep.text}</Text>
+            <LText variant="body" ur={s.nextStep.textUr}>{s.nextStep.text}</LText>
             {s.nextStep.code !== 'information' ? (
               <Button title="Find a therapist" variant="soft" compact onPress={() => router.push({ pathname: '/care', params: { tab: 'therapists' } })} />
             ) : null}
@@ -84,6 +85,25 @@ export default function PathwaySummaryScreen() {
       <Reveal index={i++}>
         <PathwayDisclaimer draft={s.contentStatus === 'DRAFT'} />
       </Reveal>
+
+      {s.clinicianReview ? (
+        <Reveal index={i++}>
+          {s.clinicianReview.status === 'REVIEWED' ? (
+            <Section title="Reviewed by your therapist" source={s.clinicianReview.source}>
+              <Text variant="small">
+                {s.clinicianReview.reviewerName ?? 'Your therapist'}
+                {s.clinicianReview.reviewedAt ? ` · ${formatDate(s.clinicianReview.reviewedAt)}` : ''}
+              </Text>
+              {s.clinicianReview.note ? <Text variant="body">{`“${s.clinicianReview.note}”`}</Text> : null}
+            </Section>
+          ) : (
+            <Card className="gap-1">
+              <Text variant="label">NOT REVIEWED YET</Text>
+              <Text variant="small">If you share your records with a therapist, they can read this summary and mark it as reviewed.</Text>
+            </Card>
+          )}
+        </Reveal>
+      ) : null}
 
       <Reveal index={i++}>
         <Section title="Your answers" source={s.patientReport.source}>
@@ -142,6 +162,23 @@ export default function PathwaySummaryScreen() {
           </Section>
         )}
       </Reveal>
+
+      {s.guardianObservations.items?.length ? (
+        <Reveal index={i++}>
+          <Section title={`What your guardian noticed, last ${s.guardianObservations.days ?? 30} days`} source={s.guardianObservations.source}>
+            <Text variant="small">{s.guardianObservations.note}</Text>
+            {s.guardianObservations.items.map((o) => (
+              <View key={o.id} className="gap-0.5 border-t border-line pt-3">
+                <Text variant="small">
+                  {o.categoryLabel} · {formatDate(o.observedOn)} · {o.guardianName}
+                  {o.relationship ? ` (${o.relationship})` : ''}
+                </Text>
+                <Text variant="body">{o.description}</Text>
+              </View>
+            ))}
+          </Section>
+        </Reveal>
+      ) : null}
 
       <Reveal index={i++}>
         <Section title="Limitations">

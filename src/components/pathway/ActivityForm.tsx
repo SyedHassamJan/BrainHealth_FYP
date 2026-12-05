@@ -9,7 +9,23 @@ import { Text } from '@/components/ui/Text';
 import { cn } from '@/lib/cn';
 import { buildAnswers, missingRequired, type DraftAnswers } from '@/lib/activity';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import type { ActivityAnswers, ActivityField } from '@/types';
+import { urduStyle } from '@/components/pathway/Language';
+import type { ActivityAnswers, ActivityField, ActivityTranslation } from '@/types';
+
+type FieldText = ActivityTranslation['fields'][string] | undefined;
+/** Display text for a field: Urdu when given, else English. Options keep their English value. */
+function display(field: ActivityField, t: FieldText) {
+  return {
+    label: t?.label || field.label,
+    help: t?.help || field.help,
+    placeholder: t?.placeholder || field.placeholder,
+    ends: t?.ends || field.ends,
+    optionLabel: (o: string) => {
+      const i = field.options?.indexOf(o) ?? -1;
+      return (i >= 0 && t?.options?.[i]) || o;
+    },
+  };
+}
 
 /** min..max as a row of small round buttons (e.g. distress 0-10). */
 export function ScalePicker({ min, max, value, onChange, ends }: { min: number; max: number; value: number | null; onChange: (n: number) => void; ends?: [string, string] }) {
@@ -61,12 +77,13 @@ function ListInput({ value, onChange, maxItems = 5 }: { value: string[]; onChang
   );
 }
 
-function FieldInput({ field, value, onChange }: { field: ActivityField; value: DraftAnswers[string]; onChange: (v: DraftAnswers[string]) => void }) {
+function FieldInput({ field, value, onChange, t }: { field: ActivityField; value: DraftAnswers[string]; onChange: (v: DraftAnswers[string]) => void; t?: FieldText }) {
+  const d = display(field, t);
   switch (field.kind) {
     case 'text':
-      return <TextField value={(value as string) ?? ''} onChangeText={onChange} placeholder={field.placeholder} />;
+      return <TextField value={(value as string) ?? ''} onChangeText={onChange} placeholder={d.placeholder} />;
     case 'longtext':
-      return <TextField value={(value as string) ?? ''} onChangeText={onChange} placeholder={field.placeholder} multiline />;
+      return <TextField value={(value as string) ?? ''} onChangeText={onChange} placeholder={d.placeholder} multiline />;
     case 'number':
       return (
         <TextField
@@ -77,12 +94,12 @@ function FieldInput({ field, value, onChange }: { field: ActivityField; value: D
         />
       );
     case 'scale':
-      return <ScalePicker min={field.min ?? 0} max={field.max ?? 10} ends={field.ends} value={typeof value === 'number' ? value : null} onChange={onChange} />;
+      return <ScalePicker min={field.min ?? 0} max={field.max ?? 10} ends={d.ends} value={typeof value === 'number' ? value : null} onChange={onChange} />;
     case 'choice':
       return (
-        <View className="flex-row flex-wrap gap-2">
+        <View className={t ? 'flex-row-reverse flex-wrap gap-2' : 'flex-row flex-wrap gap-2'}>
           {field.options?.map((o) => (
-            <Chip key={o} label={o} selected={value === o} onPress={() => onChange(value === o ? '' : o)} />
+            <Chip key={o} label={d.optionLabel(o)} selected={value === o} onPress={() => onChange(value === o ? '' : o)} />
           ))}
         </View>
       );
@@ -100,51 +117,64 @@ export function ActivityForm({
   submitting,
   error,
   onSubmit,
+  ur,
 }: {
   fields: ActivityField[];
   submitting: boolean;
   error?: string;
   onSubmit: (answers: ActivityAnswers) => void;
+  /** Urdu display text, when the patient chose Urdu. */
+  ur?: ActivityTranslation;
 }) {
   const [draft, setDraft] = useState<DraftAnswers>({});
   const missing = missingRequired(fields, draft);
 
   return (
     <View className="gap-6">
-      {fields.map((f) => (
-        <View key={f.key} className="gap-2.5">
-          <View className="gap-0.5">
-            <Text variant="bodyStrong">
-              {f.label}
-              {f.required ? <Text variant="bodyStrong" className="text-primary-strong"> *</Text> : null}
-            </Text>
-            {f.help ? <Text variant="small">{f.help}</Text> : null}
+      {fields.map((f) => {
+        const t = ur?.fields[f.key];
+        const d = display(f, t);
+        return (
+          <View key={f.key} className="gap-2.5">
+            <View className="gap-0.5">
+              <Text variant="bodyStrong" style={t ? urduStyle('bodyStrong') : undefined}>
+                {d.label}
+                {f.required ? <Text variant="bodyStrong" className="text-primary-strong"> *</Text> : null}
+              </Text>
+              {d.help ? <Text variant="small" style={t ? urduStyle('small') : undefined}>{d.help}</Text> : null}
+            </View>
+            <FieldInput field={f} t={t} value={draft[f.key]} onChange={(v) => setDraft((dr) => ({ ...dr, [f.key]: v }))} />
           </View>
-          <FieldInput field={f} value={draft[f.key]} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))} />
-        </View>
-      ))}
+        );
+      })}
       {error ? (
         <Text variant="small" className="text-support-ink">
           {error}
         </Text>
       ) : null}
-      {missing.length ? <Text variant="small">Still needed: {missing.join(', ')}</Text> : null}
-      <Button title="Save" loading={submitting} disabled={missing.length > 0} onPress={() => onSubmit(buildAnswers(fields, draft))} />
+      {missing.length ? (
+        <Text variant="small">
+          {ur ? 'ابھی درکار: ' : 'Still needed: '}
+          {missing.map((label) => display(fields.find((x) => x.label === label) ?? { key: '', label, kind: 'text' }, ur?.fields[fields.find((x) => x.label === label)?.key ?? '']).label).join(', ')}
+        </Text>
+      ) : null}
+      <Button title={ur ? 'محفوظ کریں' : 'Save'} loading={submitting} disabled={missing.length > 0} onPress={() => onSubmit(buildAnswers(fields, draft))} />
     </View>
   );
 }
 
 /** A saved entry, read-only, in the activity's field order. */
-export function EntryView({ fields, answers }: { fields: ActivityField[]; answers: ActivityAnswers }) {
+export function EntryView({ fields, answers, ur }: { fields: ActivityField[]; answers: ActivityAnswers; ur?: ActivityTranslation }) {
   return (
     <View className="gap-3">
       {fields
         .filter((f) => answers[f.key] !== undefined)
         .map((f) => {
           const v = answers[f.key];
+          const d = display(f, ur?.fields[f.key]);
           return (
             <View key={f.key} className="gap-0.5">
-              <Text variant="label">{f.label.toUpperCase()}</Text>
+              <Text variant="label">{ur?.fields[f.key] ? d.label : f.label.toUpperCase()}</Text>
               {Array.isArray(v) ? (
                 v.map((item, i) => (
                   <Text key={i} variant="body">
@@ -152,7 +182,7 @@ export function EntryView({ fields, answers }: { fields: ActivityField[]; answer
                   </Text>
                 ))
               ) : (
-                <Text variant="body">{f.kind === 'scale' ? `${v} / ${f.max ?? 10}` : String(v)}</Text>
+                <Text variant="body">{f.kind === 'scale' ? `${v} / ${f.max ?? 10}` : f.kind === 'choice' ? d.optionLabel(String(v)) : String(v)}</Text>
               )}
             </View>
           );

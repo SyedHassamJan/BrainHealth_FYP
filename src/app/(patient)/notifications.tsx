@@ -1,4 +1,5 @@
-import { Bell, Calendar, HeartHandshake, Mail } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { Bell, Calendar, ClipboardCheck, HeartHandshake, Mail, Users } from 'lucide-react-native';
 import type { ComponentType } from 'react';
 import { View } from 'react-native';
 
@@ -18,6 +19,8 @@ const byType = (type: string): { icon: IconType; tone: 'primary' | 'lavender' | 
   if (type === 'CRISIS_DETECTED') return { icon: HeartHandshake, tone: 'peach' };
   if (type.startsWith('APPOINTMENT')) return { icon: Calendar, tone: 'lavender' };
   if (type === 'REPORT_SENT') return { icon: Mail, tone: 'primary' };
+  if (type.startsWith('GUARDIAN')) return { icon: Users, tone: 'lavender' };
+  if (type === 'PATHWAY_REVIEWED') return { icon: ClipboardCheck, tone: 'primary' };
   return { icon: Bell, tone: 'primary' };
 };
 
@@ -27,9 +30,12 @@ const calm = (s: string) => s.replace(/🚨\s*/g, '').trim();
 export default function NotificationsScreen() {
   const q = useNotifications();
   const mark = useMarkNotificationRead();
+  const router = useRouter();
 
   const open = (n: AppNotification) => {
     if (!n.isRead) mark.mutate(n.id);
+    if (n.type.startsWith('GUARDIAN')) router.push('/guardian');
+    else if (n.type === 'PATHWAY_REVIEWED') router.push('/pathway');
   };
 
   return (
