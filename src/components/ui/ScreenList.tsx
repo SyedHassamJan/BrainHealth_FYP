@@ -30,8 +30,8 @@ export function ScreenList<T>({ data, renderItem, keyExtractor, header, empty, f
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={header}
-      ListEmptyComponent={empty ? <View>{empty}</View> : null}
-      ListFooterComponent={footer ? <View>{footer}</View> : null}
+      ListEmptyComponent={empty ? <View>{empty}</View> : undefined}
+      ListFooterComponent={footer ? <View>{footer}</View> : undefined}
       ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
       contentContainerStyle={{
         paddingTop: insets.top + 16,

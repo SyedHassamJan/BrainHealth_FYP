@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { HelpCircle, Repeat, Waves } from 'lucide-react-native';
+import { Ear, HelpCircle, Repeat, Waves } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -27,6 +27,13 @@ const CHOICES = [
     title: 'Big changes in mood, energy and sleep',
     subtitle: 'Bipolar-related concerns: periods of very high energy or little sleep, and periods of low mood.',
   },
+  {
+    pathway: 'PSYCHOSIS' as const,
+    icon: Ear,
+    tone: 'peach' as const,
+    title: 'Unusual experiences',
+    subtitle: "Hearing or seeing things others don't, strong beliefs others disagree with, or thoughts that feel hard to organize. Many things can cause these.",
+  },
 ];
 
 export default function ChooseConcernScreen() {
@@ -49,7 +56,7 @@ export default function ChooseConcernScreen() {
             </Card>
           </Reveal>
         ))}
-        <Reveal index={2}>
+        <Reveal index={CHOICES.length}>
           <Card onPress={() => setUnsure((u) => !u)} accessibilityLabel="I am not sure" className="flex-row items-start gap-4">
             <IconBubble icon={HelpCircle} tone="peach" />
             <View className="flex-1 gap-1">

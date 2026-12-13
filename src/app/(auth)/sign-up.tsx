@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, View } from 'react-native';
 
@@ -13,13 +13,20 @@ import { getErrorMessage } from '@/lib/errors';
 import { signUpSchema, type SignUpFormValues } from '@/schemas/auth';
 
 export default function SignUpScreen() {
+  const router = useRouter();
   const signUp = useSignUp();
   const { control, handleSubmit } = useForm<SignUpFormValues>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { name: '', email: '', password: '', confirmPassword: '', acceptTerms: false },
   });
 
-  const submit = handleSubmit((v) => signUp.mutate({ name: v.name, email: v.email, password: v.password }));
+  // The account can't sign in until the emailed code is entered.
+  const submit = handleSubmit((v) =>
+    signUp.mutate(
+      { name: v.name, email: v.email, password: v.password, acceptTerms: v.acceptTerms },
+      { onSuccess: (r) => router.replace({ pathname: '/verify-email', params: { email: r.email } }) },
+    ),
+  );
 
   return (
     <AuthShell title="Let's get you started" subtitle="Create your private space. It only takes a minute.">
@@ -103,6 +110,9 @@ export default function SignUpScreen() {
                 onChange={field.onChange}
                 label="I understand BrainHealth is a support tool, not a replacement for professional care, and that if my messages suggest I may be in danger, a therapist I am working with may be told so they can check in."
               />
+              <Text variant="small">
+                Please note: to reply and to notice the tone of what you write, BrainHealth sends your chat messages and written entries to outside AI services (Groq for chat replies, Hugging Face for emotion and language signals). They are not sent with your name or email. Camera and voice check-ins are analysed on BrainHealth&apos;s own server, and the camera is optional: you can switch it off in Profile, Privacy and sharing. Ticking the box means you agree to this.
+              </Text>
               {fieldState.error ? (
                 <Text variant="small" className="text-support-ink">
                   {fieldState.error.message}

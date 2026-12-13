@@ -14,7 +14,9 @@ import { LText, LanguageToggle, useContentLanguage } from '@/components/pathway/
 import { usePathwayDefinition, useSubmitPathway } from '@/hooks/pathway';
 import { getErrorMessage } from '@/lib/errors';
 import { toAnswers, type DraftAnswer } from '@/lib/pathway';
-import type { Pathway } from '@/types';
+import { AssistedEntryToggle } from '@/components/screening/AssistedEntryToggle';
+import { DictateButton } from '@/components/voice/DictateButton';
+import { toPathway } from '@/types';
 
 /**
  * The guided questions, one per screen. They are fixed (the same every time),
@@ -23,12 +25,14 @@ import type { Pathway } from '@/types';
  */
 export default function PathwayQuestionsScreen() {
   const { pathway: raw } = useLocalSearchParams<{ pathway: string }>();
-  const pathway = (raw === 'BIPOLAR' ? 'BIPOLAR' : 'OCD') as Pathway;
+  const pathway = toPathway(raw) ?? 'OCD';
   const router = useRouter();
   const def = usePathwayDefinition(pathway);
   const submit = useSubmitPathway(pathway);
   const [index, setIndex] = useState(0);
   const [draft, setDraft] = useState<Record<string, DraftAnswer>>({});
+  const [assisted, setAssisted] = useState(false);
+  const [dictatedCrisis, setDictatedCrisis] = useState(false);
   const lang = useContentLanguage();
 
   if (def.isPending) {
@@ -54,7 +58,7 @@ export default function PathwayQuestionsScreen() {
   const last = index === questions.length - 1;
   const set = (patch: DraftAnswer) => setDraft((d) => ({ ...d, [q.id]: { ...d[q.id], ...patch } }));
   const finish = () =>
-    submit.mutate(toAnswers(questions, draft), {
+    submit.mutate({ answers: toAnswers(questions, draft), assisted }, {
       onSuccess: (summary) => router.replace({ pathname: '/pathway/summary/[id]', params: { id: summary.id } }),
     });
   const next = () => (last ? finish() : setIndex((n) => n + 1));
@@ -66,7 +70,12 @@ export default function PathwayQuestionsScreen() {
         <View className="h-full rounded-full bg-primary" style={{ width: `${((index + 1) / questions.length) * 100}%` }} />
       </View>
 
-      {index === 0 ? <LanguageToggle /> : null}
+      {index === 0 ? (
+        <View className="gap-3">
+          <LanguageToggle />
+          <AssistedEntryToggle value={assisted} onChange={setAssisted} />
+        </View>
+      ) : null}
 
       <Fade key={q.id}>
         <Card className="gap-5 p-5">
@@ -89,6 +98,7 @@ export default function PathwayQuestionsScreen() {
           <TextField
             value={a.text ?? ''}
             onChangeText={(text) => set({ text })}
+            hint={a.dictated ? 'From your voice. Please check it and fix anything we heard wrong.' : undefined}
             placeholder={
               lang === 'ur'
                 ? q.kind === 'text'
@@ -100,8 +110,15 @@ export default function PathwayQuestionsScreen() {
             }
             multiline
           />
+          {/* Dictation fills the box; the patient checks and edits before anything is saved. */}
+          <DictateButton
+            onText={(spoken) => set({ text: a.text ? `${a.text.trim()} ${spoken}` : spoken, dictated: true })}
+            onCrisis={() => setDictatedCrisis(true)}
+          />
         </Card>
       </Fade>
+
+      {dictatedCrisis ? <SupportBanner title="Thank you for telling us" /> : null}
 
       {/* Never make someone finish the questions before offering help. */}
       {q.id === 'safety-now' && a.choice === 'Yes' ? <SupportBanner title="Thank you for telling us" /> : null}

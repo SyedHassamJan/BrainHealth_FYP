@@ -53,11 +53,13 @@ export function usePathwaySummary(id: string | undefined) {
 export function useSubmitPathway(pathway: Pathway) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (answers: PathwayAnswer[]) =>
-      (await api.post<PathwaySummary>(`/pathway/${pathway}/assessments`, { answers })).data,
+    /** `assisted`: someone the patient chose helped read or enter the patient's own answers. */
+    mutationFn: async ({ answers, assisted = false }: { answers: PathwayAnswer[]; assisted?: boolean }) =>
+      (await api.post<PathwaySummary>(`/pathway/${pathway}/assessments`, { answers, assisted })).data,
     onSuccess: (summary) => {
       queryClient.setQueryData(pathwayKeys.summary(summary.id), summary);
       queryClient.invalidateQueries({ queryKey: pathwayKeys.assessments() });
+      queryClient.invalidateQueries({ queryKey: ['cbt', 'suggestions'] });
     },
   });
 }

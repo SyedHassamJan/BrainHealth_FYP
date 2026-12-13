@@ -1,6 +1,9 @@
 import { ShieldCheck } from 'lucide-react-native';
 import { View } from 'react-native';
 
+import { CameraSetting } from '@/components/privacy/CameraSetting';
+import { PushSetting } from '@/components/privacy/PushSetting';
+import { DataControls } from '@/components/privacy/DataControls';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/controls';
 import { EmptyState, ErrorNote, LoadingState } from '@/components/ui/feedback';
@@ -23,20 +26,22 @@ export default function PrivacyScreen() {
 
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
-      <PageHeader back title="Privacy and sharing" subtitle="Who you share with, and who has looked at your records." />
+      <PageHeader back title="Privacy and sharing" subtitle="Your settings, who you share with, and who has looked at your records." />
+      <CameraSetting />
+      <PushSetting />
       {q.isPending ? <LoadingState /> : null}
       {q.isError ? <ErrorNote message={getErrorMessage(q.error)} onRetry={() => q.refetch()} /> : null}
 
       {q.data ? (
         <>
           <View className="gap-3">
-            <Text variant="heading">Your sharing choices</Text>
+            <Text variant="heading">Your choices</Text>
             {q.data.consents.length === 0 ? <Text variant="small">You have not shared your records with anyone.</Text> : null}
             {q.data.consents.map((c) => (
               <Card key={c.id} className="gap-2">
                 <View className="flex-row flex-wrap items-center justify-between gap-2">
                   <Text variant="bodyStrong">
-                    {c.type === 'GUARDIAN_SHARING' ? 'Guardian' : 'Therapist'}: {c.withName}
+                    {c.title ?? `${c.type === 'GUARDIAN_SHARING' ? 'Guardian' : 'Therapist'}: ${c.withName}`}
                   </Text>
                   <Badge label={c.active ? 'Active' : 'Ended'} tone={c.active ? 'sage' : 'neutral'} />
                 </View>
@@ -72,6 +77,8 @@ export default function PrivacyScreen() {
           </View>
         </>
       ) : null}
+
+      <DataControls />
     </Screen>
   );
 }

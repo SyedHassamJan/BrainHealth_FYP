@@ -15,7 +15,9 @@ React Native (Expo SDK 57) app for the NestJS API in `../backend`. Read `../SYST
 ## API facts that differ from what you might assume
 
 - `/auth/refresh` reads the refresh token from the JSON body field `refresh` (not a Bearer header).
-- Signup from the app sends no `role` (PATIENT); it returns no tokens, so sign in right after. Therapists and guardians sign up on the website (a guardian needs the patient's invite code).
+- Signup from the app sends no `role` (PATIENT) and returns no tokens. The API emails a 6-digit code, and sign-in is refused with 403 `{code: 'EMAIL_NOT_VERIFIED'}` until `/auth/verify-email` succeeds, so sign-up goes to the `verify-email` screen. Therapists and guardians sign up on the website (a guardian needs the patient's invite code).
+- Google sign-in uses the system browser (`useGoogleSignIn`). The API returns to `brainhealth://google-auth?code=…` with a one-time code, swapped via `/auth/google/exchange`. It needs `GOOGLE_CALLBACK_URL` to be an https URL the phone can reach.
+- Push (`src/lib/push.ts`) registers after the welcome tour. It needs a development or store build on Android (not Expo Go) and an EAS project id (`eas init`). It unregisters on sign-out.
 - Journal: `content` has no minimum length (just non-empty); `title` is at most 100 characters (enforced in `JournalForm`).
 - `PATCH /user/profile` returns only base user fields; refetch `/user/profile` for the sub-profile. `patientProfile.dateOfBirth` may be a bare date or a full ISO timestamp; a nonsense value is a 400.
 - Booking uses the therapist's **user** id (`therapist.user.id`); reviews use the **profile** id (`therapist.id`).

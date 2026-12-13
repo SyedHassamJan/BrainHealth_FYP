@@ -112,9 +112,9 @@ describe('the chooser card sends the router exactly the right type', () => {
     { label: 'DASS-21', type: 'DASS21' },
   ];
 
-  it.each(CASES)('tapping $label pushes { pathname: .../[type], params: { type: $type } }', ({ label, type }) => {
-    render(<QuestionnaireChooserScreen />, { wrapper });
-    fireEvent.press(screen.getByLabelText(label));
+  it.each(CASES)('tapping $label pushes { pathname: .../[type], params: { type: $type } }', async ({ label, type }) => {
+    await render(<QuestionnaireChooserScreen />, { wrapper });
+    await fireEvent.press(screen.getByLabelText(label));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/screening/questionnaire/[type]', params: { type } });
   });
 });
@@ -123,7 +123,7 @@ describe('the [type] screen requests exactly what expo-router hands it', () => {
   const TYPES: QuestionnaireType[] = ['PHQ9', 'GAD7', 'OCIR', 'DASS21'];
 
   it.each(TYPES)('given the real param :type=%s, it requests GET /questionnaire/%s (never /questionnaire/undefined)', async (type) => {
-    renderRouter({ 'screening/questionnaire/[type]': QuestionnaireScreen }, { initialUrl: `/screening/questionnaire/${type}`, wrapper });
+    await renderRouter({ 'screening/questionnaire/[type]': QuestionnaireScreen }, { initialUrl: `/screening/questionnaire/${type}`, wrapper });
     await waitFor(() => expect(get).toHaveBeenCalledWith(`/questionnaire/${type}`));
     // The exact bug reported: a bad first render sending the literal string "undefined".
     expect(get).not.toHaveBeenCalledWith(expect.stringContaining('undefined'));

@@ -12,6 +12,8 @@
 import axios from 'axios';
 
 import { createApiClient } from '@/api/client';
+
+import { markTestAccountVerified } from './verify-email';
 import type { AppNotification, AuthResponse, ChatSession, JournalEntry, MoodInsights, Paginated, SendMessageResult, UserProfile } from '@/types';
 
 const URL = process.env.LIVE_API_URL;
@@ -38,7 +40,11 @@ suite('live API contract (the same client the app uses)', () => {
   });
 
   it('signup then signin returns the AuthResponse the app expects', async () => {
-    await api.post('/auth/signup', { name: 'Mobile Smoke', email, password });
+    const { data: created } = await api.post('/auth/signup', { name: 'Mobile Smoke', email, password });
+    expect(created).toMatchObject({ verificationRequired: true });
+    // Until the emailed code is entered, sign-in is refused with a machine-readable reason.
+    await expect(api.post('/auth/signin', { email, password })).rejects.toMatchObject({ response: { status: 403, data: { code: 'EMAIL_NOT_VERIFIED' } } });
+    await markTestAccountVerified(email);
     const { data } = await api.post<AuthResponse>('/auth/signin', { email, password });
     expect(data).toMatchObject({ id: expect.any(String), name: 'Mobile Smoke', role: 'PATIENT' });
     expect(data.accessToken.split('.')).toHaveLength(3);

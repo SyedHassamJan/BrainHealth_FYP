@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChartLine, ChevronRight, ClipboardList, ListChecks, MessageCircleQuestion, ShieldCheck } from 'lucide-react-native';
+import { ChartLine, ChevronRight, ClipboardList, ListChecks, MessageCircle, MessageCircleQuestion, ShieldCheck } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { LText, LanguageToggle, useContentLanguage } from '@/components/pathway/Language';
@@ -11,12 +11,20 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Reveal } from '@/components/ui/motion';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { useStartChat } from '@/hooks/chat';
 import { useMyPathwayAssessments, usePathwayActivities, usePathwayDefinition } from '@/hooks/pathway';
 import { getErrorMessage } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
 import { NEXT_STEP_LABEL } from '@/lib/pathway';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import type { Pathway } from '@/types';
+import { toPathway } from '@/types';
+
+const QUESTIONNAIRE_BLURB: Record<string, string> = {
+  OCIR: 'A standard 18-item questionnaire about the past month.',
+  MDQ: 'A standard questionnaire about past periods of very high or irritable mood. Optional.',
+  HCL32: 'A 32-item checklist about past "high" periods. Optional, another way to look at the same thing.',
+  PQ16: 'A standard 16-item questionnaire about unusual experiences in the past month. Optional.',
+};
 
 function Row({ icon, title, subtitle, onPress, tone = 'primary' }: { icon: typeof ClipboardList; title: string; subtitle: string; onPress: () => void; tone?: 'primary' | 'lavender' | 'peach' | 'sage' }) {
   const { colors } = useAppTheme();
@@ -35,11 +43,12 @@ function Row({ icon, title, subtitle, onPress, tone = 'primary' }: { icon: typeo
 /** One pathway: guided questions, its questionnaire, its activities, and past summaries. */
 export default function PathwayHubScreen() {
   const { pathway: raw } = useLocalSearchParams<{ pathway: string }>();
-  const pathway = (raw === 'OCD' || raw === 'BIPOLAR' ? raw : undefined) as Pathway | undefined;
+  const pathway = toPathway(raw);
   const router = useRouter();
   const def = usePathwayDefinition(pathway);
   const activities = usePathwayActivities(pathway ?? 'OCD');
   const past = useMyPathwayAssessments();
+  const chat = useStartChat();
   const urdu = useContentLanguage() === 'ur';
 
   if (!pathway) {
@@ -89,12 +98,44 @@ export default function PathwayHubScreen() {
             onPress={() => router.push({ pathname: '/pathway/[pathway]/questions', params: { pathway } })}
           />
           <Row
-            icon={ClipboardList}
-            tone="lavender"
-            title={`Questionnaire: ${def.data.questionnaireName}`}
-            subtitle={pathway === 'OCD' ? 'A standard 18-item questionnaire about the past month.' : 'A standard questionnaire about past periods of very high or irritable mood. Optional.'}
-            onPress={() => router.push({ pathname: '/screening/questionnaire/[type]', params: { type: def.data.questionnaire } })}
+            icon={MessageCircle}
+            tone="sage"
+            title="Or talk it through in a chat"
+            subtitle={
+              chat.isPending
+                ? 'Opening a chat…'
+                : 'The assistant asks the same gentle questions, one at a time, in your own words. It does not diagnose.'
+            }
+            onPress={() => {
+              if (!chat.isPending) chat.mutate(pathway, { onSuccess: (s) => router.push(`/chat/${s.id}`) });
+            }}
           />
+          {chat.isError ? <ErrorNote message={getErrorMessage(chat.error)} /> : null}
+          {def.data.questionnaire ? (
+            <Row
+              icon={ClipboardList}
+              tone="lavender"
+              title={`Questionnaire: ${def.data.questionnaireName}`}
+              subtitle={QUESTIONNAIRE_BLURB[def.data.questionnaire] ?? 'A standard questionnaire. Optional.'}
+              onPress={() => router.push({ pathname: '/screening/questionnaire/[type]', params: { type: def.data.questionnaire! } })}
+            />
+          ) : null}
+          {def.data.extraQuestionnaires?.map((x) => (
+            <Row
+              key={x.type}
+              icon={ClipboardList}
+              tone="lavender"
+              title={`Also available: ${x.name}`}
+              subtitle={QUESTIONNAIRE_BLURB[x.type] ?? 'A standard questionnaire. Optional.'}
+              onPress={() => router.push({ pathname: '/screening/questionnaire/[type]', params: { type: x.type } })}
+            />
+          ))}
+          {!def.data.questionnaire && def.data.questionnaireNote ? (
+            <Card className="gap-1">
+              <Text variant="label">ABOUT QUESTIONNAIRES</Text>
+              <Text variant="small">{def.data.questionnaireNote}</Text>
+            </Card>
+          ) : null}
         </View>
       </Reveal>
 
@@ -108,9 +149,10 @@ export default function PathwayHubScreen() {
         <View className="gap-3">
           {pathway === 'BIPOLAR' ? (
             <Row icon={ChartLine} tone="sage" title="Mood, Energy and Sleep Chart" subtitle="Built from your daily check-ins on Home." onPress={() => router.push('/pathway/sleep-chart')} />
-          ) : (
+          ) : null}
+          {pathway === 'OCD' ? (
             <Row icon={ShieldCheck} tone="sage" title="My ERP plan" subtitle="Exposure steps written by your therapist, and your practice." onPress={() => router.push('/erp')} />
-          )}
+          ) : null}
           {activities.isPending ? <LoadingState /> : null}
           {activities.isError ? <ErrorNote message={getErrorMessage(activities.error)} onRetry={() => activities.refetch()} /> : null}
           {activities.data?.map((a) => (

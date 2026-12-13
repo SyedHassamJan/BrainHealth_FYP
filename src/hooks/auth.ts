@@ -1,9 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 
 import api from '@/api';
-import { NotPatientError } from '@/lib/errors';
+import { API_URL } from '@/lib/config';
+import { GoogleSignInError, NotPatientError } from '@/lib/errors';
+import { unregisterPushToken } from '@/lib/push';
 import { useAuthStore } from '@/store/authStore';
-import type { AuthResponse } from '@/types';
+import type { AuthResponse, SignUpResult } from '@/types';
 
 export interface SignInValues {
   email: string;
@@ -11,6 +15,8 @@ export interface SignInValues {
 }
 export interface SignUpValues extends SignInValues {
   name: string;
+  /** The sign-up agreement (incl. external AI processing) was ticked; recorded as a consent on the server. */
+  acceptTerms: boolean;
 }
 
 /**
@@ -49,13 +55,57 @@ export function useSignIn() {
   });
 }
 
-/** Registers, then signs in (the API's signup returns no tokens). New accounts are patients. */
+/**
+ * Registers a patient account. The server emails a 6-digit code and refuses
+ * sign-in until it is entered (proves the address is real and theirs), so this
+ * returns the email for the verify screen instead of a session.
+ */
 export function useSignUp() {
   return useMutation({
     mutationFn: async (values: SignUpValues) => {
       const email = values.email.trim().toLowerCase();
-      await api.post('/auth/signup', { name: values.name.trim(), email, password: values.password });
-      const res = await api.post<AuthResponse>('/auth/signin', { email, password: values.password });
+      const res = await api.post<SignUpResult>('/auth/signup', { name: values.name.trim(), email, password: values.password, acceptTerms: values.acceptTerms });
+      return { ...res.data, email };
+    },
+  });
+}
+
+/** Confirms the email with the code from the sign-up email. */
+export function useVerifyEmail() {
+  return useMutation({
+    mutationFn: async (input: { email: string; code: string }) =>
+      (await api.post<{ message: string }>('/auth/verify-email', { email: input.email.trim().toLowerCase(), code: input.code.trim() })).data,
+  });
+}
+
+/** Sends a fresh verification code (same reply whether or not one was needed). */
+export function useResendVerification() {
+  return useMutation({
+    mutationFn: async (email: string) => (await api.post<{ message: string }>('/auth/resend-verification', { email: email.trim().toLowerCase() })).data,
+  });
+}
+
+/** Where Google sends the person back to: brainhealth://google-auth (exp://…/--/google-auth in Expo Go). */
+export const googleReturnUrl = () => Linking.createURL('google-auth');
+
+/**
+ * Google sign-in through the system browser. The API returns the person to the
+ * app with a one-time code (never tokens in a URL), swapped here for a session.
+ * Same patient-only rule as password sign-in. Needs the API's Google callback to
+ * be reachable from the phone (an https URL registered with Google).
+ */
+export function useGoogleSignIn() {
+  return useMutation({
+    mutationFn: async () => {
+      const returnUrl = googleReturnUrl();
+      const start = `${API_URL}/auth/google/login?client=mobile&redirect=${encodeURIComponent(returnUrl)}`;
+      const result = await WebBrowser.openAuthSessionAsync(start, returnUrl);
+      if (result.type !== 'success') throw new GoogleSignInError('Google sign-in was cancelled.', true);
+      const { queryParams } = Linking.parse(result.url);
+      if (queryParams?.error === 'admin') throw new NotPatientError();
+      const code = typeof queryParams?.code === 'string' ? queryParams.code : null;
+      if (!code) throw new GoogleSignInError("Google sign-in didn't finish. Please try again.");
+      const res = await api.post<AuthResponse>('/auth/google/exchange', { code });
       return requirePatient(res.data);
     },
     onSuccess: startSession,
@@ -66,6 +116,7 @@ export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
+      await unregisterPushToken(); // this phone stops getting the person's notifications
       try {
         await api.post('/auth/signout'); // invalidates the refresh token server-side
       } catch {
@@ -86,4 +137,19 @@ export function useAuth() {
   const hasHydrated = useAuthStore((s) => s._hasHydrated);
   const sessionExpired = useAuthStore((s) => s.sessionExpired);
   return { user, isAuthenticated, hasHydrated, sessionExpired };
+}
+
+/** Emails a 6-digit reset code. The reply is the same whether or not the account exists. */
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: async (email: string) => (await api.post<{ message: string }>('/auth/forgot-password', { email: email.trim().toLowerCase() })).data,
+  });
+}
+
+/** Sets a new password with the emailed code. Every other session is signed out. */
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: async (input: { email: string; code: string; newPassword: string }) =>
+      (await api.post<{ message: string }>('/auth/reset-password', { ...input, email: input.email.trim().toLowerCase(), code: input.code.trim() })).data,
+  });
 }

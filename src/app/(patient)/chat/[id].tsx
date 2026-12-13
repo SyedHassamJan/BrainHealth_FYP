@@ -91,7 +91,7 @@ export default function ChatThreadScreen() {
             </Text>
           </Card>
         }
-        ListFooterComponent={send.isPending ? <View style={{ marginTop: 12 }}><TypingBubble /></View> : null}
+        ListFooterComponent={send.isPending ? <View style={{ marginTop: 12 }}><TypingBubble /></View> : undefined}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />

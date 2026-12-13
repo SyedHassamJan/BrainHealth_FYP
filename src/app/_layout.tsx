@@ -12,7 +12,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useAuth } from '@/hooks/auth';
@@ -49,7 +49,7 @@ function Routes() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Fraunces_400Regular,
     Fraunces_500Medium,
     Nunito_400Regular,
@@ -58,7 +58,15 @@ export default function RootLayout() {
     Nunito_700Bold,
   });
   const { hasHydrated } = useAuth();
-  const ready = fontsLoaded && hasHydrated;
+  // A failed font or storage read must never leave the app on the splash for good:
+  // carry on with system fonts, or signed out.
+  const [timedOut, setTimedOut] = useState(false);
+  const ready = timedOut || ((fontsLoaded || !!fontError) && hasHydrated);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setTimedOut(true), 6000);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => wireQueryEnvironment(), []);
   useEffect(() => {

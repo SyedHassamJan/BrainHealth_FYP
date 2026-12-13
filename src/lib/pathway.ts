@@ -8,7 +8,8 @@ export const NEXT_STEP_LABEL: Record<NextStepCode, string> = {
   information: 'Self-help and information',
 };
 
-export type DraftAnswer = { choice?: string; text?: string };
+/** `dictated`: the text came from speech-to-text and was then checked (and maybe edited) by the patient. */
+export type DraftAnswer = { choice?: string; text?: string; dictated?: boolean };
 
 /** Answers to send: only questions with a choice or some text. A skipped question is simply absent. */
 export function toAnswers(questions: PathwayQuestion[], draft: Record<string, DraftAnswer>): PathwayAnswer[] {
@@ -17,7 +18,8 @@ export function toAnswers(questions: PathwayQuestion[], draft: Record<string, Dr
     const d = draft[q.id];
     const choice = d?.choice?.trim();
     const text = d?.text?.trim();
-    if (choice || text) out.push({ questionId: q.id, ...(choice && { choice }), ...(text && { text }) });
+    const voice = !!text && d?.dictated === true;
+    if (choice || text) out.push({ questionId: q.id, ...(choice && { choice }), ...(text && { text }), ...(voice && { inputMode: 'voice' as const }) });
   }
   return out;
 }

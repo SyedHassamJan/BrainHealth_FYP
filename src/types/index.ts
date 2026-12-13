@@ -59,6 +59,8 @@ export interface UserProfile {
   isActive: boolean;
   /** Set once the guided tour is finished or skipped; it is not shown again. */
   onboardingCompletedAt?: string | null;
+  /** Optional camera input. false: the camera screen is unavailable and facial signals carry no weight. */
+  cameraAnalysisEnabled?: boolean;
   createdAt: string;
   updatedAt: string;
   patientProfile?: PatientProfile | null;
@@ -256,7 +258,11 @@ export interface ActivityTranslation {
 export type ContentLanguage = 'en' | 'ur';
 
 // ---- Support pathways (OCD, bipolar-related): screening support, never a diagnosis
-export type Pathway = 'OCD' | 'BIPOLAR';
+export type Pathway = 'OCD' | 'BIPOLAR' | 'PSYCHOSIS';
+export const PATHWAYS: Pathway[] = ['OCD', 'BIPOLAR', 'PSYCHOSIS'];
+export function toPathway(raw: unknown): Pathway | undefined {
+  return PATHWAYS.find((p) => p === raw);
+}
 
 export type FieldKind = 'text' | 'longtext' | 'scale' | 'number' | 'choice' | 'list';
 export interface ActivityField {
@@ -298,8 +304,12 @@ export interface PathwayDefinition {
   pathway: Pathway;
   name: string;
   intro: string;
-  questionnaire: QuestionnaireType;
-  questionnaireName: string;
+  /** null when no validated questionnaire is included yet (psychosis). */
+  questionnaire: QuestionnaireType | null;
+  questionnaireName: string | null;
+  /** Optional further questionnaires offered on the pathway (e.g. HCL-32 for bipolar). */
+  extraQuestionnaires?: { type: QuestionnaireType; name: string }[];
+  questionnaireNote?: string;
   questions: PathwayQuestion[];
   reviewStatus: 'DRAFT' | 'CLINICIAN_REVIEWED';
   ur?: { name: string; intro: string; status: string; note: string };
@@ -308,18 +318,22 @@ export interface PathwayAnswer {
   questionId: string;
   choice?: string;
   text?: string;
+  /** 'voice' when the text was dictated, then checked by the patient. */
+  inputMode?: 'typed' | 'voice';
 }
+export type EntryMode = 'PATIENT_REPORTED' | 'PATIENT_ASSISTED_ENTRY';
 export type NextStepCode = 'information' | 'routine_assessment' | 'prompt_assessment' | 'urgent_support';
 export interface PathwayAssessmentItem {
   id: string;
   pathway: Pathway;
   safetyFlag: boolean;
   nextStep: NextStepCode;
+  entryMode?: EntryMode;
   createdAt: string;
   reviewStatus?: 'PENDING' | 'REVIEWED';
   reviewedAt?: string | null;
 }
-export type SourceLabel = 'PATIENT_REPORTED' | 'GUARDIAN_OBSERVED' | 'AI_GENERATED_SUMMARY' | 'CLINICIAN_REVIEWED';
+export type SourceLabel = 'PATIENT_REPORTED' | 'PATIENT_ASSISTED_ENTRY' | 'GUARDIAN_OBSERVED' | 'AI_GENERATED_SUMMARY' | 'CLINICIAN_REVIEWED';
 export interface PathwaySummary {
   id: string;
   pathway: Pathway;
@@ -329,11 +343,16 @@ export interface PathwaySummary {
   disclaimer: string;
   patientReport: {
     source: SourceLabel;
-    answers: { questionId: string; question: string; choice: string | null; text: string | null; skipped: boolean }[];
+    /** Set for an assisted entry: explains that the answers are still the patient's own. */
+    note?: string | null;
+    answers: { questionId: string; question: string; choice: string | null; text: string | null; inputMode?: 'typed' | 'voice' | null; skipped: boolean }[];
   };
   questionnaire:
-    | { source: SourceLabel; instrument: string; type: QuestionnaireType; takenAt: string; score: number; result: string; subscores?: Record<string, unknown> | null; missing?: undefined }
-    | { source: SourceLabel; instrument: string; type: QuestionnaireType; missing: true };
+    | { source: SourceLabel; instrument: string; type: QuestionnaireType; takenAt: string; score: number; result: string; subscores?: Record<string, unknown> | null; missing?: undefined; notIncluded?: undefined }
+    | { source: SourceLabel; instrument: string; type: QuestionnaireType; missing: true; notIncluded?: undefined }
+    | { source: SourceLabel; instrument: null; type: null; notIncluded: true; note: string | null; missing?: undefined };
+  /** Optional further questionnaires the patient has taken (e.g. HCL-32). */
+  otherQuestionnaires?: { source: SourceLabel; instrument: string; type: QuestionnaireType; takenAt: string; score: number; result: string }[];
   tracking:
     | { kind: 'activities'; source: SourceLabel; days: number; activities: { exerciseId: string; title: string; entries: number }[] }
     | { kind: 'mood_energy_sleep'; source: SourceLabel; days: number; checkIns: number; averageEnergy: number | null; averageSleepHours: number | null; shortestSleepHours: number | null; nightsUnder5Hours: number };
@@ -372,7 +391,7 @@ export interface GuardianAccess {
 }
 export interface PrivacyOverview {
   accessLog: { id: string; at: string; actorName: string; actorRole: string | null; description: string; outcome: string }[];
-  consents: { id: string; type: 'GUARDIAN_SHARING' | 'THERAPIST_SHARING'; withName: string; items: string[]; version: string; grantedAt: string; revokedAt: string | null; active: boolean }[];
+  consents: { id: string; type: 'GUARDIAN_SHARING' | 'THERAPIST_SHARING' | 'PRIVACY_TERMS' | 'CAMERA_ANALYSIS'; title?: string; withName: string; items: string[]; version: string; grantedAt: string; revokedAt: string | null; active: boolean }[];
 }
 
 export interface ErpStep {
@@ -426,7 +445,7 @@ export interface AppNotification {
 }
 
 // ---- Screening: questionnaires, face/voice/text analysis, fused risk indicator
-export type QuestionnaireType = 'PHQ9' | 'GAD7' | 'OCIR' | 'DASS21' | 'MDQ';
+export type QuestionnaireType = 'PHQ9' | 'GAD7' | 'OCIR' | 'DASS21' | 'MDQ' | 'PQ16' | 'HCL32';
 
 export interface QuestionnaireDefinition {
   type: QuestionnaireType;
@@ -449,6 +468,8 @@ export interface QuestionnaireResponse {
   score: number;
   severityLabel: string;
   subscores?: Record<string, unknown> | null;
+  entryMode?: EntryMode;
+  scoringVersion?: string;
   createdAt: string;
   /** Present only on the response to a submit (PHQ-9 item 9 or an equivalent crisis item). */
   crisisFlag?: boolean;
@@ -481,6 +502,33 @@ export interface VoiceAnalysisResult {
   models: Record<string, string>;
   note: string;
   textAnalysis: TextAnalysisResult;
+  /** Lets the patient correct the transcript (null if nothing was stored). */
+  textSignalId: string | null;
+}
+
+export interface TranscriptCorrection {
+  transcript: string;
+  textAnalysis: TextAnalysisResult;
+  textSignalId: string;
+  corrected: true;
+}
+
+/** Speech-to-text only (dictating an answer): nothing scored or stored. */
+export interface Transcription {
+  transcript: string;
+  language: string;
+  crisisFlag: boolean;
+}
+
+/** One questionnaire over time, same scoring version only. */
+export interface QuestionnaireTrend {
+  type: QuestionnaireType;
+  name: string;
+  measures: string;
+  scoringVersion: string;
+  otherVersionCount: number;
+  points: { id: string; takenAt: string; score: number; result: string; entryMode: EntryMode; changeFromPrevious: number | null }[];
+  note: string;
 }
 
 export interface FaceAnalysisResult {
@@ -524,6 +572,8 @@ export interface RiskConditionResult {
 export interface RiskBreakdown {
   method: string;
   weights: { questionnaire: number; text: number; facial: number };
+  /** Sources the patient switched off (e.g. the camera); they carried no weight. */
+  disabledSources?: RiskSource[];
   noQuestionnaireCap: number;
   conditions: Partial<Record<RiskCondition, RiskConditionResult>>;
   questionnairesUsed: { type: QuestionnaireType; score: number; takenAt: string }[];
@@ -558,6 +608,8 @@ export interface ApiErrorBody {
   timestamp?: string;
   path?: string;
   message: string | string[];
+  /** Stable reason, when the API gives one (e.g. EMAIL_NOT_VERIFIED). */
+  code?: string;
 }
 
 // ---- Sharing with a therapist (patient side)
@@ -575,4 +627,22 @@ export interface TherapistConnection {
   photoUrl: string | null;
   contactedAt: string | null;
   sharedAt: string | null;
+}
+
+/** A CBT exercise suggested by the fixed rules, from the patient's own answers. */
+export interface ExerciseSuggestion {
+  id: string;
+  exercise: Pick<CbtExercise, 'id' | 'slug' | 'title' | 'category' | 'pathway' | 'duration' | 'reviewStatus'>;
+  /** Plain-language reasons, e.g. "Your PHQ-9 on 2026-12-10: Moderate." */
+  reasons: string[];
+  /** PENDING until a clinician checks it; APPROPRIATE once they agreed (NOT_APPROPRIATE ones are never sent). */
+  reviewStatus: 'PENDING' | 'APPROPRIATE';
+  reviewNote: string | null;
+  updatedAt: string;
+}
+
+/** Sign-up result: the account is created once the emailed code is entered. */
+export interface SignUpResult {
+  email: string;
+  verificationRequired: boolean;
 }

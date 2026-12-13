@@ -13,11 +13,14 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { usePathwaySummary } from '@/hooks/pathway';
 import { getErrorMessage } from '@/lib/errors';
+import { SuggestedExercises } from '@/components/care/SuggestedExercises';
 import { formatDate } from '@/lib/format';
-import type { SourceLabel } from '@/types';
+import { scoreText } from '@/lib/questionnaire';
+import type { PathwaySummary, QuestionnaireType, SourceLabel } from '@/types';
 
 const SOURCE: Record<SourceLabel, string> = {
   PATIENT_REPORTED: 'What you told us',
+  PATIENT_ASSISTED_ENTRY: 'Your answers, entered with help',
   GUARDIAN_OBSERVED: 'Guardian observations',
   AI_GENERATED_SUMMARY: 'AI summary',
   CLINICIAN_REVIEWED: 'Reviewed by a clinician',
@@ -107,12 +110,14 @@ export default function PathwaySummaryScreen() {
 
       <Reveal index={i++}>
         <Section title="Your answers" source={s.patientReport.source}>
+          {s.patientReport.note ? <Text variant="small">{s.patientReport.note}</Text> : null}
           {answered.length === 0 ? <Text variant="small">You skipped all the questions. That&apos;s okay.</Text> : null}
           {answered.map((a) => (
             <View key={a.questionId} className="gap-0.5">
               <Text variant="small">{a.question}</Text>
               {a.choice ? <Text variant="bodyStrong">{a.choice}</Text> : null}
               {a.text ? <Text variant="body" className="text-ink-soft">{`“${a.text}”`}</Text> : null}
+              {a.text && a.inputMode === 'voice' ? <Text variant="small">Spoken, then checked by you</Text> : null}
             </View>
           ))}
           {skipped ? <Text variant="small">{skipped} question{skipped === 1 ? '' : 's'} skipped.</Text> : null}
@@ -120,21 +125,22 @@ export default function PathwaySummaryScreen() {
       </Reveal>
 
       <Reveal index={i++}>
-        <Section title={`Questionnaire: ${s.questionnaire.instrument}`} source={s.questionnaire.source}>
-          {s.questionnaire.missing ? (
-            <>
-              <Text variant="small">Not taken yet. It can add a standard measure to this summary.</Text>
-              <Button title={`Take the ${s.questionnaire.instrument}`} variant="soft" compact onPress={() => router.push({ pathname: '/screening/questionnaire/[type]', params: { type: s.questionnaire.type } })} />
-            </>
-          ) : (
-            <>
-              <Text variant="bodyStrong">{s.questionnaire.result}</Text>
-              <Text variant="small">
-                {s.questionnaire.type === 'MDQ' ? `${s.questionnaire.score} of 13 experiences` : `Score ${s.questionnaire.score}`} · {formatDate(s.questionnaire.takenAt)}
-              </Text>
-            </>
-          )}
-        </Section>
+        <QuestionnaireSection q={s.questionnaire} onTake={(type) => router.push({ pathname: '/screening/questionnaire/[type]', params: { type } })} />
+      </Reveal>
+
+      {s.otherQuestionnaires?.map((o) => (
+        <Reveal key={o.type} index={i++}>
+          <Section title={`Questionnaire: ${o.instrument}`} source={o.source}>
+            <Text variant="bodyStrong">{o.result}</Text>
+            <Text variant="small">
+              {scoreText(o.type, o.score)} · {formatDate(o.takenAt)}
+            </Text>
+          </Section>
+        </Reveal>
+      ))}
+
+      <Reveal index={i++}>
+        <SuggestedExercises limit={3} />
       </Reveal>
 
       <Reveal index={i++}>
@@ -192,5 +198,31 @@ export default function PathwaySummaryScreen() {
         </Section>
       </Reveal>
     </Screen>
+  );
+}
+
+function QuestionnaireSection({ q, onTake }: { q: PathwaySummary['questionnaire']; onTake: (type: QuestionnaireType) => void }) {
+  if (q.notIncluded) {
+    return (
+      <Section title="Questionnaire">
+        <Text variant="small">{q.note ?? 'No questionnaire is part of this pathway yet.'}</Text>
+      </Section>
+    );
+  }
+  if (q.missing) {
+    return (
+      <Section title={`Questionnaire: ${q.instrument}`} source={q.source}>
+        <Text variant="small">Not taken yet. It can add a standard measure to this summary.</Text>
+        <Button title={`Take the ${q.instrument}`} variant="soft" compact onPress={() => onTake(q.type)} />
+      </Section>
+    );
+  }
+  return (
+    <Section title={`Questionnaire: ${q.instrument}`} source={q.source}>
+      <Text variant="bodyStrong">{q.result}</Text>
+      <Text variant="small">
+        {scoreText(q.type, q.score)} · {formatDate(q.takenAt)}
+      </Text>
+    </Section>
   );
 }

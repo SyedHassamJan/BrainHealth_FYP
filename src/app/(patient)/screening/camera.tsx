@@ -14,13 +14,37 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Reveal } from '@/components/ui/motion';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { useCameraEnabled } from '@/hooks/profile';
 import { useAnalyzeFace } from '@/hooks/screening';
 import { getErrorMessage } from '@/lib/errors';
 import { useAppTheme } from '@/theme/ThemeProvider';
 
 const STEPS = ['Capturing', 'Sending', 'Analyzing', 'Done'];
 
+/** The camera is optional: when the patient has switched it off, nothing here opens the camera. */
 export default function CameraScreen() {
+  const enabled = useCameraEnabled();
+  return enabled ? <CameraCapture /> : <CameraOffNotice />;
+}
+
+function CameraOffNotice() {
+  const router = useRouter();
+  return (
+    <Screen>
+      <PageHeader back title="Camera check-in" />
+      <Card className="items-center gap-4 py-8">
+        <IconBubble icon={CameraOff} tone="lavender" size={56} />
+        <Text variant="body" className="text-center">
+          Camera check-ins are switched off. Your risk indicator uses only your other inputs, and nothing from the camera counts.
+        </Text>
+        <Button title="Change this in Privacy" variant="soft" compact onPress={() => router.push('/privacy')} />
+        <Button title="Back to screening" variant="ghost" compact onPress={() => router.back()} />
+      </Card>
+    </Screen>
+  );
+}
+
+function CameraCapture() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const [permission, requestPermission] = useCameraPermissions();

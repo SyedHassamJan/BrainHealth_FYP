@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import api from '@/api';
-import type { ChatMessage, ChatSession, SendMessageResult } from '@/types';
+import type { ChatMessage, ChatSession, Pathway, SendMessageResult } from '@/types';
 
 export const chatKeys = {
   all: ['chat'] as const,
@@ -27,7 +27,8 @@ export function useChatSession(id: string) {
 export function useStartChat() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => (await api.post<ChatSession>('/chatbot/session')).data,
+    /** With a pathway, the assistant asks that pathway's neutral questions, one at a time. */
+    mutationFn: async (pathway?: Pathway) => (await api.post<ChatSession>('/chatbot/session', pathway ? { pathway } : {})).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: chatKeys.sessions() }),
   });
 }

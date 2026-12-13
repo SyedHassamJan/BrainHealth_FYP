@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { PushRegistrar } from '@/hooks/push';
 import { TourProvider } from '@/tour/TourProvider';
 
 /**
@@ -9,6 +10,7 @@ import { TourProvider } from '@/tour/TourProvider';
 export default function PatientLayout() {
   return (
     <TourProvider>
+    <PushRegistrar />
     <Stack screenOptions={{ headerShown: false, animation: 'fade_from_bottom', animationDuration: 260 }}>
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
       {/* The breathing space eases in slowly, like dimming the lights. */}

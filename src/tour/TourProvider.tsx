@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type RefObject,
+  type RefObject, type ComponentRef
 } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -24,13 +24,15 @@ import { softShadow } from '@/theme/tokens';
 
 import { TOUR_STEPS, type TourAction, type TourStep } from './steps';
 
+type ViewRef = ComponentRef<typeof View>;
+
 type Rect = { x: number; y: number; width: number; height: number };
 
 interface TourApi {
   /** True while the tour is running. */
   active: boolean;
   /** Called by TourTarget; returns an unregister function. */
-  register: (id: string, ref: RefObject<View | null>) => () => void;
+  register: (id: string, ref: RefObject<ViewRef | null>) => () => void;
   /** A screen reports that the person did something (e.g. saved a check-in). */
   notify: (action: TourAction) => void;
   /** Start again from the welcome card (Profile → Replay the tour). */
@@ -61,7 +63,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
   const [status, setStatus] = useState<Status>('loading');
   const [index, setIndex] = useState(0);
-  const targets = useRef(new Map<string, RefObject<View | null>>());
+  const targets = useRef(new Map<string, RefObject<ViewRef | null>>());
   const paramsAppliedFor = useRef<string | null>(null);
 
   const step: TourStep | undefined = status === 'on' ? TOUR_STEPS[index] : undefined;
@@ -134,7 +136,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   /** Looked up inside the overlay's measuring effect, never during render. */
   const lookupTarget = useCallback((id: string) => targets.current.get(id), []);
 
-  const register = useCallback((id: string, ref: RefObject<View | null>) => {
+  const register = useCallback((id: string, ref: RefObject<ViewRef | null>) => {
     targets.current.set(id, ref);
     return () => {
       if (targets.current.get(id) === ref) targets.current.delete(id);
@@ -186,14 +188,14 @@ function TourOverlay({
 }: {
   step: TourStep;
   index: number;
-  lookupTarget: (id: string) => RefObject<View | null> | undefined;
+  lookupTarget: (id: string) => RefObject<ViewRef | null> | undefined;
   onNext: () => void;
   onSkip: () => void;
 }) {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
-  const rootRef = useRef<View>(null);
+  const rootRef = useRef<ViewRef>(null);
   const [rect, setRect] = useState<Rect | null>(null);
   const [cardH, setCardH] = useState(220);
 

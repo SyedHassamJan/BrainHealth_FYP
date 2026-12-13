@@ -20,7 +20,9 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Reveal } from '@/components/ui/motion';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
-import { useAnalyzeVoice } from '@/hooks/screening';
+import { TextField } from '@/components/ui/TextField';
+import { useAnalyzeVoice, useCorrectTranscript } from '@/hooks/screening';
+import type { VoiceAnalysisResult } from '@/types';
 import { getErrorMessage } from '@/lib/errors';
 import { useAppTheme } from '@/theme/ThemeProvider';
 
@@ -125,10 +127,7 @@ export default function VoiceScreen() {
             </View>
           </Reveal>
           <Reveal index={1}>
-            <Card className="gap-2">
-              <Text variant="label">HERE&apos;S WHAT I HEARD</Text>
-              <Text variant="small">&ldquo;{result.transcript}&rdquo;</Text>
-            </Card>
+            <TranscriptReview result={result} />
           </Reveal>
           {result.textAnalysis.crisisFlag ? (
             <Reveal index={2}>
@@ -211,3 +210,51 @@ export default function VoiceScreen() {
     </Screen>
   );
 }
+
+/**
+ * Speech-to-text makes mistakes, so the patient can check and correct what was
+ * heard (report §2.3). Saving a correction re-analyses the corrected words and
+ * replaces the original's result; a support message raised by the original is
+ * never taken away by a correction.
+ */
+function TranscriptReview({ result }: { result: VoiceAnalysisResult }) {
+  const [text, setText] = useState(result.transcript);
+  const correct = useCorrectTranscript();
+  const saved = correct.data?.transcript;
+  const current = saved ?? result.transcript;
+  const changed = text.trim().length >= 3 && text.trim() !== current.trim();
+
+  return (
+    <Card className="gap-3">
+      <Text variant="label">HERE&apos;S WHAT I HEARD</Text>
+      {result.textSignalId ? (
+        <>
+          <TextField value={text} onChangeText={setText} multiline hint="Did we get something wrong? Fix it here; only the words you confirm will count." />
+          {correct.isError ? (
+            <Text variant="small" className="text-support-ink">
+              {getErrorMessage(correct.error, "We couldn't save your correction. Your text is still here, please try again.")}
+            </Text>
+          ) : null}
+          {saved && !changed ? (
+            <Text variant="small" className="text-primary-strong">
+              Correction saved. Your corrected words are what counts now.
+            </Text>
+          ) : null}
+          {changed ? (
+            <Button
+              title="Save my correction"
+              variant="soft"
+              compact
+              loading={correct.isPending}
+              onPress={() => correct.mutate({ signalId: result.textSignalId!, transcript: text.trim(), language: result.language })}
+            />
+          ) : null}
+          {correct.data?.textAnalysis.crisisFlag && !result.textAnalysis.crisisFlag ? <SupportBanner message={correct.data.textAnalysis.crisisSupport} /> : null}
+        </>
+      ) : (
+        <Text variant="small">&ldquo;{result.transcript}&rdquo;</Text>
+      )}
+    </Card>
+  );
+}
+

@@ -25,7 +25,9 @@ const label: Record<Variant, string> = {
   support: 'text-support-ink',
 };
 
-interface Props extends Omit<PressableProps, 'children'> {
+interface Props extends Omit<PressableProps, 'children' | 'onPress'> {
+  /** Accepts plain handlers and react-hook-form's `handleSubmit(...)`. */
+  onPress?: (e?: any) => unknown;
   title: string;
   variant?: Variant;
   loading?: boolean;

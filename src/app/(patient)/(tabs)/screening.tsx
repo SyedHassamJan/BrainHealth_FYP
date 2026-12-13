@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Camera, ChartLine, ChevronRight, ClipboardList, Compass, Mic } from 'lucide-react-native';
+import { Camera, CameraOff, ChartLine, ChevronRight, ClipboardList, Compass, Mic } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { RiskDisclaimer } from '@/components/screening/RiskDisclaimer';
@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Reveal } from '@/components/ui/motion';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { useCameraEnabled } from '@/hooks/profile';
 import { useScreeningHistory } from '@/hooks/screening';
 import { formatDate } from '@/lib/format';
 import { useAppTheme } from '@/theme/ThemeProvider';
@@ -37,6 +38,7 @@ export default function ScreeningHubScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const history = useScreeningHistory();
+  const cameraEnabled = useCameraEnabled();
   const latest = history.data && history.data.length > 0 ? history.data[history.data.length - 1] : undefined;
 
   return (
@@ -50,7 +52,7 @@ export default function ScreeningHubScreen() {
           <IconBubble icon={Compass} tone="lavender" />
           <View className="flex-1 gap-0.5">
             <Text variant="bodyStrong">Support for a specific concern</Text>
-            <Text variant="small">Unwanted thoughts and rituals (OCD), or big changes in mood, energy and sleep (bipolar). Guided questions and self-help activities.</Text>
+            <Text variant="small">Unwanted thoughts and rituals (OCD), big changes in mood, energy and sleep (bipolar), or unusual experiences such as hearing things others don&apos;t. Guided questions and self-help activities.</Text>
           </View>
           <ChevronRight size={18} color={colors.inkSoft} />
         </Card>
@@ -90,7 +92,11 @@ export default function ScreeningHubScreen() {
             <InputCard icon={ClipboardList} title="Questionnaire" subtitle="A few minutes" tone="primary" onPress={() => router.push('/screening/questionnaire')} />
           </TourTarget>
           <TourTarget id="screening.camera" style={{ flex: 1 }}>
-            <InputCard icon={Camera} title="Camera" subtitle="One photo" tone="lavender" onPress={() => router.push('/screening/camera')} />
+            {cameraEnabled ? (
+              <InputCard icon={Camera} title="Camera" subtitle="One photo, optional" tone="lavender" onPress={() => router.push('/screening/camera')} />
+            ) : (
+              <InputCard icon={CameraOff} title="Camera off" subtitle="Turn on in Privacy" tone="lavender" onPress={() => router.push('/privacy')} />
+            )}
           </TourTarget>
           <TourTarget id="screening.voice" style={{ flex: 1 }}>
             <InputCard icon={Mic} title="Voice" subtitle="A short clip" tone="peach" onPress={() => router.push('/screening/voice')} />

@@ -5,6 +5,7 @@ import type {
   Appointment,
   CbtExercise,
   CreateAppointmentInput,
+  ExerciseSuggestion,
   ExerciseCompletion,
   TherapistDetail,
   TherapistListItem,
@@ -78,6 +79,8 @@ export function useSubmitReview(profileId: string) {
 export const cbtKeys = {
   all: ['cbt'] as const,
   list: () => [...cbtKeys.all, 'list'] as const,
+  /** Rule-based suggestions; invalidated whenever a questionnaire or guided questions are submitted. */
+  suggestions: () => [...cbtKeys.all, 'suggestions'] as const,
   detail: (id: string) => [...cbtKeys.all, 'detail', id] as const,
   completions: () => [...cbtKeys.all, 'completions'] as const,
 };
@@ -86,6 +89,14 @@ export function useExercises() {
   return useQuery({
     queryKey: cbtKeys.list(),
     queryFn: async () => (await api.get<CbtExercise[]>('/cbt')).data,
+  });
+}
+
+/** Exercises suggested from the patient's own answers (fixed rules, each with its reasons). */
+export function useExerciseSuggestions() {
+  return useQuery({
+    queryKey: cbtKeys.suggestions(),
+    queryFn: async () => (await api.get<ExerciseSuggestion[]>('/cbt/recommendations/my')).data,
   });
 }
 

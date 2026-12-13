@@ -99,7 +99,7 @@ export const TOUR_STEPS: TourStep[] = [
     route: { pathname: '/screening' },
     target: 'screening.camera',
     title: 'Camera check',
-    body: 'Take one photo and the app reads your facial expression. The photo itself is never saved.',
+    body: 'Optional: take one photo and the app reads your facial expression. The photo itself is never saved, and you can switch the camera off in Profile, Privacy and sharing.',
   },
   {
     id: 'screening-voice',

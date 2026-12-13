@@ -10,6 +10,8 @@ import { useExercises, useMyCompletions } from '@/hooks/care';
 import { getErrorMessage } from '@/lib/errors';
 import { snippet } from '@/lib/format';
 
+import { SuggestedExercises } from './SuggestedExercises';
+
 export function ExercisesList() {
   const router = useRouter();
   const q = useExercises();
@@ -22,6 +24,7 @@ export function ExercisesList() {
 
   return (
     <View className="gap-3.5">
+      <SuggestedExercises />
       {q.data.map((e) => (
         <Card key={e.id} onPress={() => router.push(`/exercise/${e.id}`)} className="gap-3">
           <View className="flex-row items-start gap-3">

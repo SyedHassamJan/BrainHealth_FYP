@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { Text } from '@/components/ui/Text';
 import { relativeDay } from '@/lib/format';
@@ -9,10 +9,19 @@ import { RISK_CONDITIONS } from '@/theme/tokens';
 import type { RiskAssessment } from '@/types';
 
 const HEIGHT = 200;
-const PAD = { top: 16, bottom: 28, left: 8, right: 8 };
+const LABEL_W = 64;
+const PAD = { top: 16, bottom: 28, left: LABEL_W, right: 8 };
 const CONDITIONS = Object.keys(RISK_CONDITIONS) as (keyof typeof RISK_CONDITIONS)[];
 
-/** A soft multi-line chart of the four risk categories over time, oldest first. */
+/** Level bands drawn behind the lines; the 0-100 numbers themselves are never shown (see RiskBar). */
+const BANDS = [
+  { label: 'High', from: 75 },
+  { label: 'Moderate', from: 50 },
+  { label: 'Mild', from: 25 },
+  { label: 'Low', from: 0 },
+];
+
+/** A soft multi-line chart of the four risk categories over time, oldest first, read against level bands. */
 export function ProgressChart({ data }: { data: RiskAssessment[] }) {
   const { colors, scheme } = useAppTheme();
   const [width, setWidth] = useState(0);
@@ -49,6 +58,11 @@ export function ProgressChart({ data }: { data: RiskAssessment[] }) {
           <Svg width={width} height={HEIGHT}>
             {[0, 25, 50, 75, 100].map((g) => (
               <Line key={g} x1={PAD.left} x2={width - PAD.right} y1={y(g)} y2={y(g)} stroke={colors.line} strokeWidth={1} />
+            ))}
+            {BANDS.map((b) => (
+              <SvgText key={b.label} x={4} y={y(b.from + 12.5) + 4} fontSize={11} fill={colors.inkSoft}>
+                {b.label}
+              </SvgText>
             ))}
             {CONDITIONS.map((key) =>
               pathFor(key).map((d, i) => (

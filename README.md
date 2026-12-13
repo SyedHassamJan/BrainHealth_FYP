@@ -69,5 +69,13 @@ node test/live/cleanup.js                  # remove the throwaway users the live
 ## Known limits
 
 - Never run on a native device by the build tooling: the JS bundles and passes tests, but on-device look and behavior (keyboard handling on Android edge-to-edge, animation feel, fonts) are for a human to check.
-- Google sign-in and push notifications are not built yet (next phases).
+- **Google sign-in** (built 2026-12-13): "Continue with Google" on the sign-in screen. To use it on a phone:
+  1. Run the API somewhere the phone can reach over https (deployed, or a tunnel such as `cloudflared tunnel --url http://localhost:8001`).
+  2. Set `GOOGLE_CALLBACK_URL=https://<that-host>/auth/google/callback` in `backend/.env`, and add the same URL to the OAuth client's redirect URIs in Google Cloud Console.
+  3. Point the app at that API with `EXPO_PUBLIC_API_URL`, or let it use the LAN address. Only the callback must be public.
+- **Push notifications** (built 2026-12-13):
+  1. Run `eas init` once. It writes `extra.eas.projectId` into app.json.
+  2. Make a development build (`eas build --profile development --platform android`). Expo Go on Android cannot receive push.
+  3. Set up FCM credentials for Android with `eas credentials`.
+  Profile → Privacy and sharing shows whether push is on, and why not.
 - App icon and splash image are still the Expo template's.

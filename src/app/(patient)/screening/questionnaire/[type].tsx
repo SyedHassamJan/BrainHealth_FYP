@@ -1,6 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CircleCheck } from 'lucide-react-native';
+import { useState } from 'react';
 import { View } from 'react-native';
+
+import { AssistedEntryToggle } from '@/components/screening/AssistedEntryToggle';
 
 import { QuestionnaireForm } from '@/components/screening/QuestionnaireForm';
 import { Button } from '@/components/ui/Button';
@@ -11,7 +14,9 @@ import { Reveal } from '@/components/ui/motion';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { useQuestionnaireDefinition, useSubmitQuestionnaire } from '@/hooks/screening';
+import { SuggestedExercises } from '@/components/care/SuggestedExercises';
 import { getErrorMessage } from '@/lib/errors';
+import { isScreenOnly, scoreText } from '@/lib/questionnaire';
 import type { QuestionnaireType } from '@/types';
 
 export default function QuestionnaireScreen() {
@@ -20,6 +25,7 @@ export default function QuestionnaireScreen() {
   const definition = useQuestionnaireDefinition(type);
   const submit = useSubmitQuestionnaire(type);
   const saved = submit.data;
+  const [assisted, setAssisted] = useState(false);
 
   if (saved) {
     return (
@@ -32,8 +38,8 @@ export default function QuestionnaireScreen() {
                 Submitted
               </Text>
               <Text variant="small" className="text-center">
-                {type === 'MDQ'
-                  ? `${definition.data?.name ?? type} · ${saved.score} of 13 experiences`
+                {isScreenOnly(type)
+                  ? `${definition.data?.name ?? type} · ${scoreText(type, saved.score)}`
                   : `${definition.data?.name ?? type} · Severity: ${saved.severityLabel} · Score: ${saved.score}`}
               </Text>
             </View>
@@ -43,22 +49,25 @@ export default function QuestionnaireScreen() {
               <SupportBanner message={saved.crisisSupport} />
             </Reveal>
           ) : null}
-          {type === 'MDQ' ? (
+          {isScreenOnly(type) ? (
             <Reveal index={2}>
               <Card tone="lavender" className="gap-1">
                 <Text variant="label">A SCREENING RESULT, NOT A DIAGNOSIS</Text>
                 <Text variant="small">
                   {saved.severityLabel === 'Further professional assessment suggested'
                     ? 'Your answers suggest that talking to a qualified mental health professional may be helpful. Only a personal evaluation by a doctor can tell what these experiences mean.'
-                    : 'Your answers did not meet the screening criteria. If you are still worried about changes in your mood or energy, a professional can help.'}
+                    : 'Your answers did not meet the screening criteria. If you are still worried about what you have been experiencing, a professional can help.'}
                 </Text>
               </Card>
             </Reveal>
           ) : null}
           <Reveal index={3}>
+            <SuggestedExercises limit={2} />
+          </Reveal>
+          <Reveal index={4}>
             <View className="gap-3">
-              {/* MDQ is not part of the fused risk indicator: it is a screening aid only. */}
-              {type !== 'MDQ' ? <Button title="Get my risk indicator" onPress={() => router.replace('/screening/results')} /> : null}
+              {/* MDQ, HCL-32 and PQ-16 are not part of the fused risk indicator: screening aids only. */}
+              {!isScreenOnly(type) ? <Button title="Get my risk indicator" onPress={() => router.replace('/screening/results')} /> : null}
               <Button title="Done" variant="ghost" onPress={() => router.back()} />
             </View>
           </Reveal>
@@ -90,12 +99,13 @@ export default function QuestionnaireScreen() {
   return (
     <Screen>
       <PageHeader back title={definition.data.name} subtitle={definition.data.instructions} />
+      <AssistedEntryToggle value={assisted} onChange={setAssisted} />
       <Card className="p-5">
         <QuestionnaireForm
           definition={definition.data}
           submitting={submit.isPending}
           error={submit.isError ? getErrorMessage(submit.error) : undefined}
-          onSubmit={(answers) => submit.mutate(answers)}
+          onSubmit={(answers) => submit.mutate({ answers, assisted })}
         />
       </Card>
     </Screen>

@@ -26,6 +26,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { createApiClient } from '@/api/client';
+
+import { markTestAccountVerified } from './verify-email';
 import type {
   AuthResponse,
   FaceAnalysisResult,
@@ -65,6 +67,7 @@ suite('live screening contract (the same client the mobile app uses)', () => {
 
   it('setup: signup + signin, and check whether the ML service is up (face/voice tests need it)', async () => {
     await api.post('/auth/signup', { name: 'Mobile Screening Smoke', email, password });
+    await markTestAccountVerified(email);
     const { data } = await api.post<AuthResponse>('/auth/signin', { email, password });
     expect(data.accessToken.split('.')).toHaveLength(3);
     access = data.accessToken;
@@ -189,6 +192,7 @@ suite('live screening contract (the same client the mobile app uses)', () => {
       onSessionExpired: () => {},
     });
     await fresh.post('/auth/signup', { name: 'Fresh Smoke', email: freshEmail, password });
+    await markTestAccountVerified(freshEmail);
     const { data } = await fresh.post<AuthResponse>('/auth/signin', { email: freshEmail, password });
     freshAccess = data.accessToken;
     freshRefresh = data.refreshToken;

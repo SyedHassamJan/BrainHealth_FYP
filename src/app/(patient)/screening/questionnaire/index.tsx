@@ -14,6 +14,8 @@ const INSTRUMENTS: { type: QuestionnaireType; name: string; measures: string }[]
   { type: 'OCIR', name: 'OCI-R', measures: 'Obsessive-compulsive symptoms' },
   { type: 'DASS21', name: 'DASS-21', measures: 'Depression, anxiety and stress' },
   { type: 'MDQ', name: 'MDQ', measures: 'Past periods of very high or irritable mood (bipolar-related)' },
+  { type: 'HCL32', name: 'HCL-32', measures: 'Past "high" periods of raised mood or energy (bipolar-related)' },
+  { type: 'PQ16', name: 'PQ-16', measures: 'Unusual experiences over the past month (psychosis-related)' },
 ];
 
 export default function QuestionnaireChooserScreen() {

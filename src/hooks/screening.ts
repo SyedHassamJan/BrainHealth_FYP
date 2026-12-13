@@ -5,9 +5,12 @@ import type {
   FaceAnalysisResult,
   QuestionnaireDefinition,
   QuestionnaireResponse,
+  QuestionnaireTrend,
   QuestionnaireType,
   RiskAssessment,
   TextAnalysisResult,
+  Transcription,
+  TranscriptCorrection,
   VoiceAnalysisResult,
 } from '@/types';
 
@@ -15,6 +18,7 @@ export const screeningKeys = {
   all: ['screening'] as const,
   history: () => [...screeningKeys.all, 'history'] as const,
   questionnaire: (type: QuestionnaireType) => [...screeningKeys.all, 'questionnaire', type] as const,
+  trend: (type: QuestionnaireType) => [...screeningKeys.all, 'trend', type] as const,
 };
 
 // Voice (Whisper on CPU) and face analysis run the ML models synchronously and can
@@ -38,9 +42,13 @@ export function useQuestionnaireDefinition(type: QuestionnaireType) {
 export function useSubmitQuestionnaire(type: QuestionnaireType) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (answers: number[]) =>
-      (await api.post<QuestionnaireResponse>(`/questionnaire/${type}/submit`, { answers })).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: screeningKeys.history() }),
+    mutationFn: async ({ answers, assisted = false }: { answers: number[]; assisted?: boolean }) =>
+      (await api.post<QuestionnaireResponse>(`/questionnaire/${type}/submit`, { answers, assisted })).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: screeningKeys.history() });
+      queryClient.invalidateQueries({ queryKey: screeningKeys.trend(type) });
+      queryClient.invalidateQueries({ queryKey: ['cbt', 'suggestions'] });
+    },
   });
 }
 
@@ -81,5 +89,29 @@ export function useScreeningHistory() {
   return useQuery({
     queryKey: screeningKeys.history(),
     queryFn: async () => (await api.get<RiskAssessment[]>('/screening/history')).data,
+  });
+}
+
+/** The patient corrects what speech-to-text heard; the corrected text replaces the original's signal. */
+export function useCorrectTranscript() {
+  return useMutation({
+    mutationFn: async (input: { signalId: string; transcript: string; language?: string }) =>
+      (await api.post<TranscriptCorrection>('/screening/analyze-voice/correct', input)).data,
+  });
+}
+
+/** Speech-to-text only, to dictate an answer. Nothing is scored or stored. Slow: see VOICE_TIMEOUT_MS. */
+export function useTranscribe() {
+  return useMutation({
+    mutationFn: async (input: { audio: string; language?: string }) =>
+      (await api.post<Transcription>('/screening/transcribe', input, { timeout: VOICE_TIMEOUT_MS })).data,
+  });
+}
+
+/** One questionnaire's results over time (same scoring version only), oldest first. */
+export function useQuestionnaireTrend(type: QuestionnaireType) {
+  return useQuery({
+    queryKey: screeningKeys.trend(type),
+    queryFn: async () => (await api.get<QuestionnaireTrend>(`/questionnaire/trend/${type}`)).data,
   });
 }
