@@ -10,7 +10,7 @@ import { Text } from '@/components/ui/Text';
 import { useAnalyzeText } from '@/hooks/screening';
 import { getErrorMessage } from '@/lib/errors';
 
-/** A quick typed check-in: analyzed for language signals (sentiment, emotion, depression/anxiety/stress cues). */
+/** A quick typed check-in: analyzed for language signals (OCD and bipolar cues among them). */
 export function TextCheckIn() {
   const analyze = useAnalyzeText();
   const [text, setText] = useState('');
@@ -29,7 +29,7 @@ export function TextCheckIn() {
           <Text variant="heading">Thanks for sharing that</Text>
           {!result.available ? (
             <Text variant="small" className="text-center">
-              We couldn&apos;t read language signals from that this time — it still counts as a check-in.
+              We couldn&apos;t read language signals from that this time. You can try again later.
             </Text>
           ) : null}
         </View>

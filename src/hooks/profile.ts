@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import api from '@/api';
 import { useAuthStore } from '@/store/authStore';
+import { useIntroStore } from '@/store/introStore';
 import type { GuardianLink, SetGuardianInput, UpdateProfileInput, UserProfile } from '@/types';
 
 export const profileKeys = { me: ['profile'] as const };
@@ -86,6 +87,8 @@ export function useDeleteAccount() {
     },
     onSuccess: () => {
       queryClient.clear();
+      const userId = useAuthStore.getState().user?.id;
+      if (userId) useIntroStore.getState().forget(userId);
       useAuthStore.getState().logout();
     },
   });

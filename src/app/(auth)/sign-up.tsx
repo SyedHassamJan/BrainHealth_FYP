@@ -11,13 +11,16 @@ import { Text } from '@/components/ui/Text';
 import { useSignUp } from '@/hooks/auth';
 import { getErrorMessage } from '@/lib/errors';
 import { signUpSchema, type SignUpFormValues } from '@/schemas/auth';
+import { useIntroStore } from '@/store/introStore';
 
 export default function SignUpScreen() {
   const router = useRouter();
   const signUp = useSignUp();
+  // Filled in from the introduction, and still theirs to change here.
+  const introName = useIntroStore.getState().draft.name.trim();
   const { control, handleSubmit } = useForm<SignUpFormValues>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { name: '', email: '', password: '', confirmPassword: '', acceptTerms: false },
+    defaultValues: { name: introName, email: '', password: '', confirmPassword: '', acceptTerms: false },
   });
 
   // The account can't sign in until the emailed code is entered.

@@ -34,3 +34,13 @@ export function buildAnswers(fields: ActivityField[], draft: DraftAnswers): Acti
   }
   return out;
 }
+
+/** After a Thought Record or similar: what changed between the two ratings, said plainly. Null when not both were given. */
+export function feelingChange(answers: ActivityAnswers): string | null {
+  const pair = ['intensity', 'worry', 'tension', 'distress', 'stress'].map((k) => [answers[`${k}Before`], answers[`${k}After`]]).find(([a, b]) => typeof a === 'number' && typeof b === 'number');
+  if (!pair) return null;
+  const [before, after] = pair as [number, number];
+  if (after < before) return `Saved. The feeling went from ${before} to ${after}.`;
+  if (after === before) return `Saved. The feeling stayed at ${before}. That is okay, it often takes practice.`;
+  return `Saved. The feeling went from ${before} to ${after}. That can happen when you look closely at a thought. Be kind to yourself.`;
+}

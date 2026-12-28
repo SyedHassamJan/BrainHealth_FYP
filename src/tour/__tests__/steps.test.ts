@@ -31,9 +31,9 @@ describe('guided tour steps', () => {
     for (const s of TOUR_STEPS.filter((x) => x.action)) expect(s.hint).toBeTruthy();
   });
 
-  it('covers check-in, journal, care (sessions, therapists, exercises), camera, voice and settings', () => {
+  it('covers check-in, journal, care (sessions, therapists, exercises), screening and settings', () => {
     const ids = TOUR_STEPS.map((s) => s.id);
-    for (const id of ['checkin', 'checkin-review', 'journal', 'care-sessions', 'care-therapists', 'care-exercises', 'screening-camera', 'screening-voice', 'profile']) {
+    for (const id of ['checkin', 'checkin-review', 'journal', 'care-sessions', 'care-therapists', 'care-exercises', 'screening-questionnaire', 'screening-results', 'profile']) {
       expect(ids).toContain(id);
     }
   });

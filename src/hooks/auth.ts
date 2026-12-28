@@ -7,6 +7,7 @@ import { API_URL } from '@/lib/config';
 import { GoogleSignInError, NotPatientError } from '@/lib/errors';
 import { unregisterPushToken } from '@/lib/push';
 import { useAuthStore } from '@/store/authStore';
+import { useIntroStore } from '@/store/introStore';
 import type { AuthResponse, SignUpResult } from '@/types';
 
 export interface SignInValues {
@@ -40,6 +41,7 @@ function startSession(data: AuthResponse) {
     accessToken: data.accessToken,
     refreshToken: data.refreshToken,
   });
+  useIntroStore.getState().claim(data.id);
 }
 
 export function useSignIn() {

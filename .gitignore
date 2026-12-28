@@ -45,3 +45,6 @@ example
 
 # local env (see .env.example)
 .env
+
+# Firebase service account key: secret, upload with `eas credentials`, never commit
+*firebase-adminsdk*.json

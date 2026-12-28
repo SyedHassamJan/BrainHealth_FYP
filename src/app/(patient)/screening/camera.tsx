@@ -35,7 +35,7 @@ function CameraOffNotice() {
       <Card className="items-center gap-4 py-8">
         <IconBubble icon={CameraOff} tone="lavender" size={56} />
         <Text variant="body" className="text-center">
-          Camera check-ins are switched off. Your risk indicator uses only your other inputs, and nothing from the camera counts.
+          Camera check-ins are switched off. The combined indicator then uses your questionnaire and your words only.
         </Text>
         <Button title="Change this in Privacy" variant="soft" compact onPress={() => router.push('/privacy')} />
         <Button title="Back to screening" variant="ghost" compact onPress={() => router.back()} />
@@ -103,7 +103,7 @@ function CameraCapture() {
                 <Badge label={`Expression: ${result.emotion}`} tone="lavender" />
                 <Badge label={result.eyeContact ? 'Eye contact detected' : 'Eye contact not detected'} tone="primary" />
               </View>
-              <Text variant="small">This is recorded as a signal, not scored on its own — it contributes a small part of your fused risk indicator.</Text>
+              <Text variant="small">An expression is only a rough sign of distress. It counts for 10% of the combined indicator and never changes a questionnaire score.</Text>
             </Card>
           </Reveal>
           <Reveal index={2}>
@@ -113,12 +113,12 @@ function CameraCapture() {
           </Reveal>
           <Reveal index={3}>
             <Text variant="small" className="text-center text-primary-strong">
-              Saved. This counts toward your next risk indicator for 24 hours.
+              Saved. It counts towards the combined indicator for 24 hours.
             </Text>
           </Reveal>
           <Reveal index={4}>
             <View className="gap-3">
-              <Button title="Get my risk indicator" onPress={() => router.replace('/screening/results')} />
+              <Button title="See combined indicator" onPress={() => router.replace('/screening/combined')} />
               <Button title="Take another photo" variant="ghost" onPress={reset} />
             </View>
           </Reveal>

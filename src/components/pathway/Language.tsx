@@ -11,7 +11,7 @@ type TextVariant = NonNullable<ComponentProps<typeof Text>['variant']>;
 const URDU_LINE: Partial<Record<TextVariant, number>> = { heading: 36, body: 32, bodyStrong: 32, small: 28, label: 24 };
 
 export function urduStyle(variant: TextVariant = 'body'): TextStyle {
-  return { fontFamily: undefined, writingDirection: 'rtl', textAlign: 'right', lineHeight: URDU_LINE[variant] ?? 30 };
+  return { fontFamily: undefined, letterSpacing: 0, writingDirection: 'rtl', textAlign: 'right', lineHeight: URDU_LINE[variant] ?? 30 };
 }
 
 export function useContentLanguage() {

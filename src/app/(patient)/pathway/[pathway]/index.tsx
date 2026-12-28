@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { LText, LanguageToggle, useContentLanguage } from '@/components/pathway/Language';
 import { PathwayDisclaimer } from '@/components/pathway/PathwayDisclaimer';
+import { ScoreLine } from '@/components/screening/ScoreCard';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/controls';
 import { ErrorNote, IconBubble, LoadingState } from '@/components/ui/feedback';
@@ -13,17 +14,18 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { useStartChat } from '@/hooks/chat';
 import { useMyPathwayAssessments, usePathwayActivities, usePathwayDefinition } from '@/hooks/pathway';
+import { useQuestionnaireHistory } from '@/hooks/screening';
 import { getErrorMessage } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
 import { NEXT_STEP_LABEL } from '@/lib/pathway';
+import { latestPerType, QUESTIONNAIRES } from '@/lib/questionnaire';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { toPathway } from '@/types';
 
 const QUESTIONNAIRE_BLURB: Record<string, string> = {
-  OCIR: 'A standard 18-item questionnaire about the past month.',
+  OCIR: '18 questions about the past month. Gives a score and severity.',
   MDQ: 'A standard questionnaire about past periods of very high or irritable mood. Optional.',
   HCL32: 'A 32-item checklist about past "high" periods. Optional, another way to look at the same thing.',
-  PQ16: 'A standard 16-item questionnaire about unusual experiences in the past month. Optional.',
 };
 
 function Row({ icon, title, subtitle, onPress, tone = 'primary' }: { icon: typeof ClipboardList; title: string; subtitle: string; onPress: () => void; tone?: 'primary' | 'lavender' | 'peach' | 'sage' }) {
@@ -48,6 +50,7 @@ export default function PathwayHubScreen() {
   const def = usePathwayDefinition(pathway);
   const activities = usePathwayActivities(pathway ?? 'OCD');
   const past = useMyPathwayAssessments();
+  const results = useQuestionnaireHistory();
   const chat = useStartChat();
   const urdu = useContentLanguage() === 'ur';
 
@@ -76,11 +79,13 @@ export default function PathwayHubScreen() {
     );
   }
 
+  const latest = latestPerType(results.data);
+  const scores = QUESTIONNAIRES.filter((q) => q.concern === pathway && latest[q.type]?.interpretation);
   const mine = (past.data ?? []).filter((a) => a.pathway === pathway);
   let i = 0;
 
   return (
-    <Screen refreshing={activities.isRefetching} onRefresh={() => { activities.refetch(); past.refetch(); }}>
+    <Screen refreshing={activities.isRefetching} onRefresh={() => { activities.refetch(); past.refetch(); results.refetch(); }}>
       <PageHeader back title={def.data.name} subtitle={urdu ? undefined : def.data.intro} />
       {urdu ? <LText variant="body" ur={def.data.ur?.intro}>{def.data.intro}</LText> : null}
       <LanguageToggle />
@@ -138,6 +143,20 @@ export default function PathwayHubScreen() {
           ) : null}
         </View>
       </Reveal>
+
+      {scores.length ? (
+        <Reveal index={i++}>
+          <Card onPress={() => router.push('/screening/results')} accessibilityLabel="Your latest scores" className="gap-4">
+            <Text variant="heading">Your latest scores</Text>
+            {scores.map((q) => (
+              <ScoreLine key={q.type} name={q.name} when={formatDate(latest[q.type]!.createdAt)} result={latest[q.type]!.interpretation!} />
+            ))}
+            <Text variant="label" className="text-primary-strong">
+              See what they mean
+            </Text>
+          </Card>
+        </Reveal>
+      ) : null}
 
       <Reveal index={i++}>
         <View className="gap-1">

@@ -1,12 +1,12 @@
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View, type PressableProps } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { cn } from '@/lib/cn';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { glowShadow } from '@/theme/tokens';
+
+import { fonts } from '@/theme/tokens';
 
 import { Text } from './Text';
 
@@ -19,7 +19,7 @@ const container: Record<Variant, string> = {
   support: 'bg-peach-soft border border-support-line',
 };
 const label: Record<Variant, string> = {
-  primary: 'text-primary-ink',
+  primary: 'text-canvas',
   soft: 'text-primary-strong',
   ghost: 'text-ink',
   support: 'text-support-ink',
@@ -37,15 +37,19 @@ interface Props extends Omit<PressableProps, 'children' | 'onPress'> {
 }
 
 /**
- * Soft, rounded, unhurried button. Presses ease down to 98% over 150 ms; a very
- * light haptic confirms the tap. Disabled and loading states dim rather than
- * turn grey-and-harsh.
+ * The website's button: near-black, turning brand blue under the finger (its
+ * hover effect), with a small press-and-spring and a light haptic. Disabled and
+ * loading states dim.
  */
 export function Button({ title, variant = 'primary', loading, disabled, icon, compact, onPress, ...rest }: Props) {
   const { colors } = useAppTheme();
   const reduce = useReducedMotion();
   const scale = useSharedValue(1);
+  const press = useSharedValue(0);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const rest0 = colors.ink;
+  const held = colors.primary;
+  const fill = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(press.value, [0, 1], [rest0, held]) }));
   const inactive = disabled || loading;
 
   return (
@@ -55,33 +59,29 @@ export function Button({ title, variant = 'primary', loading, disabled, icon, co
         accessibilityState={{ disabled: !!inactive, busy: !!loading }}
         disabled={inactive}
         onPressIn={() => {
-          if (!reduce) scale.value = withTiming(0.98, { duration: 150 });
+          press.value = withTiming(1, { duration: 120 });
+          if (!reduce) scale.value = withTiming(0.96, { duration: 110 });
         }}
         onPressOut={() => {
-          if (!reduce) scale.value = withTiming(1, { duration: 200 });
+          press.value = withTiming(0, { duration: 260 });
+          if (!reduce) scale.value = withSpring(1, { damping: 14, stiffness: 260 });
         }}
         onPress={(e) => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
           onPress?.(e);
         }}
         {...rest}>
-        <View className={cn('rounded-full', inactive && 'opacity-55')} style={variant === 'primary' && !inactive ? glowShadow : undefined}>
-          <View className={cn('min-h-[54px] flex-row items-center justify-center gap-2 overflow-hidden rounded-full px-7', container[variant])}>
+        <View className={cn('rounded-2xl', inactive && 'opacity-50')}>
+          <View className={cn('min-h-[54px] flex-row items-center justify-center gap-2 overflow-hidden rounded-2xl px-7', container[variant])}>
             {variant === 'primary' ? (
-              <LinearGradient
-                pointerEvents="none"
-                colors={[colors.primary, colors.primaryStrong]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-              />
+              <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, fill]} />
             ) : null}
             {loading ? (
-              <ActivityIndicator color={variant === 'primary' ? colors.primaryInk : colors.primary} />
+              <ActivityIndicator color={variant === 'primary' ? colors.canvas : colors.primary} />
             ) : (
               <>
                 {icon}
-                <Text variant="bodyStrong" className={label[variant]}>
+                <Text variant="bodyStrong" className={cn('text-center', label[variant])} style={{ fontFamily: fonts.headingMedium, position: 'relative' }}>
                   {title}
                 </Text>
               </>

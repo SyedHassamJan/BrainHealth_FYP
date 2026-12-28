@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { LText } from '@/components/pathway/Language';
 import { PathwayDisclaimer } from '@/components/pathway/PathwayDisclaimer';
+import { ScoreCard } from '@/components/screening/ScoreCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/controls';
@@ -15,8 +16,7 @@ import { usePathwaySummary } from '@/hooks/pathway';
 import { getErrorMessage } from '@/lib/errors';
 import { SuggestedExercises } from '@/components/care/SuggestedExercises';
 import { formatDate } from '@/lib/format';
-import { scoreText } from '@/lib/questionnaire';
-import type { PathwaySummary, QuestionnaireType, SourceLabel } from '@/types';
+import type { Interpretation, PathwaySummary, QuestionnaireType, SourceLabel } from '@/types';
 
 const SOURCE: Record<SourceLabel, string> = {
   PATIENT_REPORTED: 'What you told us',
@@ -130,12 +130,7 @@ export default function PathwaySummaryScreen() {
 
       {s.otherQuestionnaires?.map((o) => (
         <Reveal key={o.type} index={i++}>
-          <Section title={`Questionnaire: ${o.instrument}`} source={o.source}>
-            <Text variant="bodyStrong">{o.result}</Text>
-            <Text variant="small">
-              {scoreText(o.type, o.score)} · {formatDate(o.takenAt)}
-            </Text>
-          </Section>
+          <QuestionnaireResult q={o} />
         </Reveal>
       ))}
 
@@ -217,11 +212,18 @@ function QuestionnaireSection({ q, onTake }: { q: PathwaySummary['questionnaire'
       </Section>
     );
   }
+  return <QuestionnaireResult q={q} />;
+}
+
+function QuestionnaireResult({ q }: { q: { instrument: string; takenAt: string; source: SourceLabel; score: number; result: string; interpretation?: Interpretation | null } }) {
+  if (q.interpretation) {
+    return <ScoreCard name={`Questionnaire: ${q.instrument}`} subtitle={`${SOURCE[q.source]} · ${formatDate(q.takenAt)}`} result={q.interpretation} />;
+  }
   return (
     <Section title={`Questionnaire: ${q.instrument}`} source={q.source}>
       <Text variant="bodyStrong">{q.result}</Text>
       <Text variant="small">
-        {scoreText(q.type, q.score)} · {formatDate(q.takenAt)}
+        Score {q.score} · {formatDate(q.takenAt)}
       </Text>
     </Section>
   );

@@ -21,7 +21,7 @@ Expo SDK 57 · React Native 0.86 · Expo Router · **NativeWind v5 release candi
 
 ```
 src/app/            Expo Router screens
-  (auth)/           sign-in, sign-up
+  (auth)/           welcome (introduction for signed-out people), sign-in, sign-up
   (patient)/        tabs (home, journal, chat, care, profile) + detail screens
     pathway/        OCD and bipolar pathways: choose, guided questions, summary, mood/energy/sleep chart
     erp.tsx         the ERP plan the therapist wrote, with practice recording
@@ -39,7 +39,7 @@ test/live/          live contract test against a running backend
 
 ## Design intent
 
-The app is for people who may be anxious or distressed, so it aims to be calming on sight: soft sage/mist/lavender/peach palette, deep blue-grey text instead of black, generous whitespace and rounding, a serif (Fraunces) for greetings and a rounded sans (Nunito) for everything else, slow gentle motion (all skipped when the phone's "reduce motion" is on), and **no red on support surfaces**: crisis help is offered warmly ("You're not alone", a call button for the Umang helpline), never as an alarm. Light and dark themes follow the phone.
+The app is for people who may be anxious or distressed, so it aims to be calming on sight: the website's warm beige, near-black and blue with flat pink, orange and lime cards, generous whitespace and rounding, Epilogue for titles and DM Sans for everything else, slow gentle motion (all skipped when the phone's "reduce motion" is on), and **no red on support surfaces**: crisis help is offered warmly ("You're not alone", a call button for the Umang helpline), never as an alarm. Light and dark themes follow the phone.
 
 ## Auth
 

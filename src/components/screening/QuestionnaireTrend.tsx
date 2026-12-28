@@ -8,18 +8,8 @@ import { Text } from '@/components/ui/Text';
 import { useQuestionnaireTrend } from '@/hooks/screening';
 import { getErrorMessage } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
-import { describeChange, scoreText } from '@/lib/questionnaire';
+import { describeChange, QUESTIONNAIRES } from '@/lib/questionnaire';
 import type { QuestionnaireType } from '@/types';
-
-const TYPES: { type: QuestionnaireType; label: string }[] = [
-  { type: 'PHQ9', label: 'PHQ-9' },
-  { type: 'GAD7', label: 'GAD-7' },
-  { type: 'DASS21', label: 'DASS-21' },
-  { type: 'OCIR', label: 'OCI-R' },
-  { type: 'MDQ', label: 'MDQ' },
-  { type: 'HCL32', label: 'HCL-32' },
-  { type: 'PQ16', label: 'PQ-16' },
-];
 
 /**
  * The same questionnaire over time (report §3.1: "repeat an appropriate
@@ -27,15 +17,15 @@ const TYPES: { type: QuestionnaireType; label: string }[] = [
  * compared; results from an older version are counted, not mixed in.
  */
 export function QuestionnaireTrend() {
-  const [type, setType] = useState<QuestionnaireType>('PHQ9');
+  const [type, setType] = useState<QuestionnaireType>('OCIR');
   const trend = useQuestionnaireTrend(type);
 
   return (
     <Card className="gap-4">
       <Text variant="label">ONE QUESTIONNAIRE OVER TIME</Text>
       <View className="flex-row flex-wrap gap-2">
-        {TYPES.map((t) => (
-          <Chip key={t.type} label={t.label} selected={t.type === type} onPress={() => setType(t.type)} />
+        {QUESTIONNAIRES.map((t) => (
+          <Chip key={t.type} label={t.name} selected={t.type === type} onPress={() => setType(t.type)} />
         ))}
       </View>
 
@@ -56,8 +46,14 @@ export function QuestionnaireTrend() {
                     <Badge label={p.result} tone="lavender" />
                   </View>
                 </View>
+                {p.maxScore ? (
+                  <View className="my-1 h-2 overflow-hidden rounded-full bg-sunken">
+                    <View className="h-full rounded-full bg-primary" style={{ width: `${(p.score / p.maxScore) * 100}%` }} />
+                  </View>
+                ) : null}
                 <Text variant="small">
-                  {type === 'PHQ9' || type === 'GAD7' || type === 'DASS21' || type === 'OCIR' ? `Total ${p.score}` : scoreText(type, p.score)}
+                  Score {p.score}
+                  {p.maxScore ? ` of ${p.maxScore}` : ''}
                   {describeChange(p.changeFromPrevious) ? ` · ${describeChange(p.changeFromPrevious)}` : ''}
                 </Text>
               </View>

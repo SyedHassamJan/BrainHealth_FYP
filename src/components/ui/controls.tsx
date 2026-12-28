@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { cn } from '@/lib/cn';
-import { softShadow } from '@/theme/tokens';
+import { fonts } from '@/theme/tokens';
 
 import { Text } from './Text';
 
-/** A quiet pill; selected state uses the soft primary tint. */
+/** A pill, at least 44 pt tall so it is easy to hit. Selected is solid, as on the website's tabs, so it never depends on colour alone. */
 export function Chip({
   label,
   selected,
@@ -25,12 +25,12 @@ export function Chip({
   const body = (
     <View
       className={cn(
-        'flex-row items-center gap-2 rounded-full border px-4 py-2.5',
-        selected ? 'border-primary bg-primary-soft' : 'border-line bg-surface',
+        'min-h-[44px] flex-row items-center gap-2 rounded-full border px-4 py-2.5',
+        selected ? 'border-ink bg-ink' : 'border-line bg-surface',
       )}>
       {tint ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tint }} /> : null}
       {icon}
-      <Text variant="small" className={selected ? 'text-primary-strong' : 'text-ink-soft'}>
+      <Text variant="small" className={selected ? 'text-canvas' : 'text-ink-soft'}>
         {label}
       </Text>
     </View>
@@ -43,12 +43,12 @@ export function Chip({
   );
 }
 
-/** Read-only label pill (status, category, emotion). */
+/** Read-only label (status, category, emotion), in the website's speech-bubble badge shape. */
 export function Badge({ label, tone = 'primary' }: { label: string; tone?: 'primary' | 'lavender' | 'peach' | 'sage' | 'rose' | 'neutral' }) {
   const bg = { primary: 'bg-primary-soft', lavender: 'bg-lavender-soft', peach: 'bg-peach-soft', sage: 'bg-sage-soft', rose: 'bg-rose-soft', neutral: 'bg-sunken' }[tone];
   const fg = { primary: 'text-primary-strong', lavender: 'text-ink-soft', peach: 'text-support-ink', sage: 'text-ink-soft', rose: 'text-ink-soft', neutral: 'text-ink-soft' }[tone];
   return (
-    <View className={cn('self-start rounded-full px-3 py-1', bg)}>
+    <View className={cn('self-start px-3 py-1', bg)} style={{ borderRadius: 14, borderBottomLeftRadius: 2 }}>
       <Text variant="label" className={fg}>
         {label}
       </Text>
@@ -76,8 +76,8 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected: active }}
             onPress={() => onChange(o.value)}
             className="flex-1">
-            <View className={cn('items-center rounded-full py-2.5', active && 'bg-surface')} style={active ? softShadow : undefined}>
-              <Text variant="small" className={cn(active ? 'text-ink' : 'text-ink-soft')} style={{ fontWeight: active ? '600' : '400' }}>
+            <View className={cn('items-center rounded-full py-2.5', active && 'bg-ink')}>
+              <Text variant="small" className={cn(active ? 'text-canvas' : 'text-ink-soft')} style={{ fontFamily: fonts.bodySemibold }}>
                 {o.label}
               </Text>
             </View>

@@ -54,7 +54,7 @@ function GuardianForm({ current, onSaved }: { current?: GuardianLink | null; onS
       <Card tone="lavender" className="gap-2">
         <Text variant="bodyStrong">Only add someone you trust</Text>
         <Text variant="small" className="text-ink">
-          Each week, a short wellness summary is emailed to this person: how your check-ins and journaling have gone, and whether you may have needed extra support. It never includes what you wrote.
+          Each week, a short wellness summary is emailed to this person: how your check-ins and journaling have gone, and whether you may have needed extra support. It never includes what you wrote. After saving, you can also choose a daily email, or an email if you may be in crisis. If you change the email to someone else, your choices start again from off.
         </Text>
       </Card>
       <Card className="gap-5 p-5">
@@ -77,7 +77,13 @@ function GuardianForm({ current, onSaved }: { current?: GuardianLink | null; onS
   );
 }
 
-/** What the guardian may see: the patient ticks categories. Private content is never on the list. */
+/** Including the patient's words only makes sense with the crisis email on, so the two ticks follow each other. */
+function toggle(chosen: GuardianPermissionKey[], key: GuardianPermissionKey, on: boolean): GuardianPermissionKey[] {
+  if (on) return [...new Set([...chosen, key, ...(key === 'CRISIS_WORDS' ? (['CRISIS_ALERT'] as const) : [])])];
+  return chosen.filter((k) => k !== key && !(key === 'CRISIS_ALERT' && k === 'CRISIS_WORDS'));
+}
+
+/** What the guardian may see or be emailed: the patient ticks each one. Nothing is on until they do. */
 function SharingCard() {
   const q = useGuardianAccess();
   const save = useSetGuardianPermissions();
@@ -90,15 +96,15 @@ function SharingCard() {
   return (
     <Card className="gap-4">
       <View className="gap-1">
-        <Text variant="heading">What they can see</Text>
-        <Text variant="small">Only summaries. Your journal, chats, check-in notes and questionnaire answers are never shared with a guardian.</Text>
+        <Text variant="heading">What they can see and be told</Text>
+        <Text variant="small">You decide. They can never open your journal, chats, check-in notes or questionnaire answers. What you wrote is only ever sent if you tick the last choice.</Text>
       </View>
       {q.data.permissionOptions.map((o) => (
         <View key={o.key} className="gap-1">
           <Checkbox
             label={o.label}
             checked={chosen.includes(o.key)}
-            onChange={(on) => setChosen(on ? [...chosen, o.key] : chosen.filter((k) => k !== o.key))}
+            onChange={(on) => setChosen(toggle(chosen, o.key, on))}
           />
           <Text variant="small" className="pl-9">
             {o.detail}
@@ -106,7 +112,7 @@ function SharingCard() {
         </View>
       ))}
       {save.isError ? <ErrorNote message={getErrorMessage(save.error)} /> : null}
-      {changed ? <Button title="Save what they can see" loading={save.isPending} onPress={() => save.mutate(chosen)} /> : null}
+      {changed ? <Button title="Save my choices" loading={save.isPending} onPress={() => save.mutate(chosen)} /> : null}
       {!changed && save.isSuccess ? <Text variant="small">Saved. You can change this any time.</Text> : null}
     </Card>
   );

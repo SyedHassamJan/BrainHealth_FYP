@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { CircleCheck } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -14,10 +14,12 @@ import { Screen } from '@/components/ui/Screen';
 import { TextField } from '@/components/ui/TextField';
 import { Text } from '@/components/ui/Text';
 import { ActivityForm, EntryView } from '@/components/pathway/ActivityForm';
+import { ThinkingPatternHelper } from '@/components/pathway/ThinkingPatternHelper';
 import { LanguageToggle, urduStyle, useContentLanguage } from '@/components/pathway/Language';
 import { useCompleteExercise, useExercise, useMyCompletions } from '@/hooks/care';
 import { useActivityEntries, useAddActivityEntry } from '@/hooks/pathway';
 import type { CbtExercise } from '@/types';
+import { feelingChange } from '@/lib/activity';
 import { getErrorMessage } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
 
@@ -66,7 +68,8 @@ function StructuredActivity({ exercise: e }: { exercise: CbtExercise }) {
           <Card tone="primary" className="flex-row items-center gap-3">
             <IconBubble icon={CircleCheck} tone="sage" size={40} />
             <View className="flex-1 gap-2">
-              <Text variant="body">Saved. You can see it below.</Text>
+              <Text variant="body">{feelingChange(add.data.answers) ?? 'Saved. You can see it below.'}</Text>
+              {entries.data && entries.data.length > 1 ? <Text variant="small">You have practised this {entries.data.length} times.</Text> : null}
               <Button title="Fill it in again" variant="soft" compact onPress={() => { add.reset(); setFormKey((k) => k + 1); }} />
             </View>
           </Card>
@@ -79,9 +82,22 @@ function StructuredActivity({ exercise: e }: { exercise: CbtExercise }) {
               submitting={add.isPending}
               error={add.isError ? getErrorMessage(add.error, "We couldn't save this. Your answers are still here, please try again.") : undefined}
               onSubmit={(answers) => add.mutate(answers)}
+              renderHelper={(key, draft) =>
+                e.slug === 'gen-thought-record' && key === 'thought' ? (
+                  <ThinkingPatternHelper thought={(draft.thought as string) ?? ''} situation={draft.situation as string | undefined} />
+                ) : null
+              }
             />
           </Card>
         )}
+
+        {e.source ? (
+          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(e.source!.url).catch(() => {})}>
+            <Text variant="small">
+              Same technique as: <Text variant="small" className="text-primary-strong">{e.source.title}</Text>
+            </Text>
+          </Pressable>
+        ) : null}
 
         <View className="gap-3">
           <Text variant="heading">Your earlier entries</Text>

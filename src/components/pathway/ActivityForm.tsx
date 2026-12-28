@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
@@ -118,6 +118,7 @@ export function ActivityForm({
   error,
   onSubmit,
   ur,
+  renderHelper,
 }: {
   fields: ActivityField[];
   submitting: boolean;
@@ -125,6 +126,8 @@ export function ActivityForm({
   onSubmit: (answers: ActivityAnswers) => void;
   /** Urdu display text, when the patient chose Urdu. */
   ur?: ActivityTranslation;
+  /** Something to show under a field, given what is written so far. */
+  renderHelper?: (key: string, draft: DraftAnswers) => ReactNode;
 }) {
   const [draft, setDraft] = useState<DraftAnswers>({});
   const missing = missingRequired(fields, draft);
@@ -144,6 +147,7 @@ export function ActivityForm({
               {d.help ? <Text variant="small" style={t ? urduStyle('small') : undefined}>{d.help}</Text> : null}
             </View>
             <FieldInput field={f} t={t} value={draft[f.key]} onChange={(v) => setDraft((dr) => ({ ...dr, [f.key]: v }))} />
+            {renderHelper?.(f.key, draft)}
           </View>
         );
       })}

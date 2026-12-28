@@ -85,7 +85,7 @@ suite('live screening contract (the same client the mobile app uses)', () => {
     }
   });
 
-  const TYPES: QuestionnaireType[] = ['PHQ9', 'GAD7', 'OCIR', 'DASS21'];
+  const TYPES: QuestionnaireType[] = ['OCIR', 'MDQ', 'HCL32'];
   it.each(TYPES)('questionnaire %s: GET the definition and its type field round-trips into a valid POST :type/submit path', async (type) => {
     const def = (await api.get<QuestionnaireDefinition>(`/questionnaire/${type}`)).data;
     expect(def.type).toBe(type);
@@ -93,21 +93,19 @@ suite('live screening contract (the same client the mobile app uses)', () => {
     expect(def.options.length).toBeGreaterThan(0);
 
     // Exactly what the mobile screen sends: def.type used verbatim as the :type param.
-    const answers = def.items.map(() => def.options[0]!.value);
+    const answers = def.items.map((_, i) => (def.itemOptions?.[String(i)] ?? def.options)[0]!.value);
     const submitted = (await api.post<QuestionnaireResponse>(`/questionnaire/${def.type}/submit`, { answers })).data;
-    expect(submitted).toMatchObject({ type, score: expect.any(Number), severityLabel: expect.any(String) });
+    expect(submitted).toMatchObject({ type, score: expect.any(Number), severityLabel: expect.any(String), interpretation: { score: expect.any(Number), rating: expect.any(String) } });
   });
 
   it('questionnaire: an undefined :type (the actual bug reported from the phone) fails with a 400, not a crash', async () => {
     await expect(api.get('/questionnaire/undefined')).rejects.toMatchObject({ response: { status: 400 } });
   });
 
-  it('questionnaire: PHQ-9 item 9 (self-harm) sets crisisFlag and crisisSupport on the submit response', async () => {
-    const def = (await api.get<QuestionnaireDefinition>('/questionnaire/PHQ9')).data;
-    const answers = def.items.map((_item, i) => (i === def.items.length - 1 ? def.options[1]!.value : 0));
-    const submitted = (await api.post<QuestionnaireResponse>('/questionnaire/PHQ9/submit', { answers })).data;
-    expect(submitted.crisisFlag).toBe(true);
-    expect(submitted.crisisSupport).toMatch(/0317-4288665/);
+  it('questionnaire: scales outside OCD and bipolar are refused', async () => {
+    for (const t of ['PHQ9', 'GAD7', 'DASS21', 'PQ16']) {
+      await expect(api.get(`/questionnaire/${t}`)).rejects.toMatchObject({ response: { status: 400 } });
+    }
   });
 
   it('text analysis: analyzes ordinary text and flags crisis language, matching the shape TextCheckIn renders', async () => {
@@ -154,7 +152,7 @@ suite('live screening contract (the same client the mobile app uses)', () => {
 
   it('assess: fuses the questionnaire already submitted above into a risk indicator with recommendations', async () => {
     const result = (await api.post<RiskAssessment>('/screening/assess')).data;
-    expect(result.depressionRisk).not.toBeNull();
+    expect(result.ocdRisk).not.toBeNull();
     expect(result.confidence).toMatch(/^(low|high)$/);
     expect(result.inputsUsed).toContain('questionnaire');
     expect(Array.isArray(result.breakdown.recommendations)).toBe(true);

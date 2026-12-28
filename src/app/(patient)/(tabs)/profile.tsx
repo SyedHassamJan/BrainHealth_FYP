@@ -59,7 +59,7 @@ export default function ProfileScreen() {
           <Avatar name={user?.name ?? ''} size={84} />
           <View className="items-center gap-1">
             <Text variant="title">{user?.name}</Text>
-            {profile.data?.email ? <Text variant="small">{profile.data.email}</Text> : null}
+            {profile.data?.email ? <Text variant="small" className="text-center">{profile.data.email}</Text> : null}
           </View>
         </View>
       </Reveal>

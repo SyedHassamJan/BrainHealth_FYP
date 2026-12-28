@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Ear, HelpCircle, Repeat, Waves } from 'lucide-react-native';
+import { HelpCircle, Repeat, Waves } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -26,13 +26,6 @@ const CHOICES = [
     tone: 'lavender' as const,
     title: 'Big changes in mood, energy and sleep',
     subtitle: 'Bipolar-related concerns: periods of very high energy or little sleep, and periods of low mood.',
-  },
-  {
-    pathway: 'PSYCHOSIS' as const,
-    icon: Ear,
-    tone: 'peach' as const,
-    title: 'Unusual experiences',
-    subtitle: "Hearing or seeing things others don't, strong beliefs others disagree with, or thoughts that feel hard to organize. Many things can cause these.",
   },
 ];
 
@@ -68,10 +61,10 @@ export default function ChooseConcernScreen() {
         {unsure ? (
           <Card tone="primary" className="gap-3">
             <Text variant="body">
-              You don&apos;t need a label to get support. You could try a general questionnaire, write in your journal, or talk to a therapist who can help you make sense of things.
+              You don&apos;t need a label to get support. You could write in your journal, look at the questionnaires, or talk to a therapist who can help you make sense of things.
             </Text>
             <Button title="Talk to a therapist" variant="soft" compact onPress={() => router.push({ pathname: '/care', params: { tab: 'therapists' } })} />
-            <Button title="Try a general questionnaire" variant="ghost" compact onPress={() => router.push('/screening/questionnaire')} />
+            <Button title="See the questionnaires" variant="ghost" compact onPress={() => router.push('/screening/questionnaire')} />
           </Card>
         ) : null}
       </View>

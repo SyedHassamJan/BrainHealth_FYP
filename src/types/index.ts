@@ -246,6 +246,16 @@ export interface CbtExercise {
   reviewStatus?: 'DRAFT' | 'CLINICIAN_REVIEWED' | string;
   /** Display-only Urdu text (draft translation). Answers stay keyed to the English fields and options. */
   translations?: { ur?: ActivityTranslation } | null;
+  /** Published self-help material that uses the same technique (only where it was checked). */
+  source?: { title: string; url: string } | null;
+}
+
+/** One suggested thinking pattern for a written thought. */
+export interface ThinkingPattern {
+  id: string;
+  name: string;
+  meaning: string;
+  question: string;
 }
 export interface ActivityTranslation {
   title: string;
@@ -259,7 +269,8 @@ export type ContentLanguage = 'en' | 'ur';
 
 // ---- Support pathways (OCD, bipolar-related): screening support, never a diagnosis
 export type Pathway = 'OCD' | 'BIPOLAR' | 'PSYCHOSIS';
-export const PATHWAYS: Pathway[] = ['OCD', 'BIPOLAR', 'PSYCHOSIS'];
+/** Pathways the app offers (PSYCHOSIS is out of scope since 2026-12-17; old records may still carry it). */
+export const PATHWAYS: Pathway[] = ['OCD', 'BIPOLAR'];
 export function toPathway(raw: unknown): Pathway | undefined {
   return PATHWAYS.find((p) => p === raw);
 }
@@ -348,11 +359,11 @@ export interface PathwaySummary {
     answers: { questionId: string; question: string; choice: string | null; text: string | null; inputMode?: 'typed' | 'voice' | null; skipped: boolean }[];
   };
   questionnaire:
-    | { source: SourceLabel; instrument: string; type: QuestionnaireType; takenAt: string; score: number; result: string; subscores?: Record<string, unknown> | null; missing?: undefined; notIncluded?: undefined }
+    | { source: SourceLabel; instrument: string; type: QuestionnaireType; takenAt: string; score: number; result: string; interpretation?: Interpretation | null; subscores?: Record<string, unknown> | null; missing?: undefined; notIncluded?: undefined }
     | { source: SourceLabel; instrument: string; type: QuestionnaireType; missing: true; notIncluded?: undefined }
     | { source: SourceLabel; instrument: null; type: null; notIncluded: true; note: string | null; missing?: undefined };
   /** Optional further questionnaires the patient has taken (e.g. HCL-32). */
-  otherQuestionnaires?: { source: SourceLabel; instrument: string; type: QuestionnaireType; takenAt: string; score: number; result: string }[];
+  otherQuestionnaires?: { source: SourceLabel; instrument: string; type: QuestionnaireType; takenAt: string; score: number; result: string; interpretation?: Interpretation | null }[];
   tracking:
     | { kind: 'activities'; source: SourceLabel; days: number; activities: { exerciseId: string; title: string; entries: number }[] }
     | { kind: 'mood_energy_sleep'; source: SourceLabel; days: number; checkIns: number; averageEnergy: number | null; averageSleepHours: number | null; shortestSleepHours: number | null; nightsUnder5Hours: number };
@@ -376,7 +387,7 @@ export interface GuardianObservation {
   guardianName: string;
   relationship: string | null;
 }
-export type GuardianPermissionKey = 'MOOD_SLEEP' | 'PATHWAY_NEXT_STEPS' | 'ACTIVITY_PROGRESS' | 'APPOINTMENTS';
+export type GuardianPermissionKey = 'MOOD_SLEEP' | 'PATHWAY_NEXT_STEPS' | 'ACTIVITY_PROGRESS' | 'APPOINTMENTS' | 'DAILY_SUMMARY' | 'CRISIS_ALERT' | 'CRISIS_WORDS';
 export interface GuardianAccess {
   link: {
     guardianName: string | null;
@@ -460,6 +471,25 @@ export interface QuestionnaireDefinition {
   note?: string;
 }
 
+/** What a score means, computed by the API (backend/src/questionnaire/interpretation.ts). */
+export interface Interpretation {
+  score: number;
+  maxScore: number;
+  unit: string;
+  rating: string;
+  /** NONE: this questionnaire publishes no severity levels, only a cut-off. */
+  ratingKind: 'SEVERITY' | 'IMPACT' | 'NONE';
+  ratingLevel: 0 | 1 | 2 | 3 | null;
+  bands: { label: string; from: number; to: number }[];
+  cutoff: number;
+  screenPositive: boolean;
+  screenText: string;
+  parts: { label: string; score: number; max: number }[];
+  facts: { label: string; value: string }[];
+  meaning: string;
+  source: string;
+}
+
 export interface QuestionnaireResponse {
   id: string;
   userId: string;
@@ -469,6 +499,7 @@ export interface QuestionnaireResponse {
   severityLabel: string;
   subscores?: Record<string, unknown> | null;
   entryMode?: EntryMode;
+  interpretation?: Interpretation | null;
   scoringVersion?: string;
   createdAt: string;
   /** Present only on the response to a submit (PHQ-9 item 9 or an equivalent crisis item). */
@@ -527,7 +558,7 @@ export interface QuestionnaireTrend {
   measures: string;
   scoringVersion: string;
   otherVersionCount: number;
-  points: { id: string; takenAt: string; score: number; result: string; entryMode: EntryMode; changeFromPrevious: number | null }[];
+  points: { id: string; takenAt: string; score: number; maxScore?: number | null; cutoff?: number | null; result: string; entryMode: EntryMode; changeFromPrevious: number | null }[];
   note: string;
 }
 
@@ -550,7 +581,7 @@ export interface RiskRecommendation {
 }
 
 export type RiskSource = 'questionnaire' | 'text' | 'facial';
-export type RiskCondition = 'depression' | 'anxiety' | 'stress' | 'ocd';
+export type RiskCondition = 'depression' | 'anxiety' | 'stress' | 'ocd' | 'bipolar';
 
 export interface RiskSourceContribution {
   source: RiskSource;

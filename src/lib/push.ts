@@ -77,6 +77,7 @@ export async function unregisterPushToken(): Promise<void> {
 
 /** Calls `open` when the person taps one of our notifications (also when it launched the app). */
 export function onNotificationTap(open: () => void): () => void {
+  if (Platform.OS === 'web') return () => {};
   const sub = Notifications.addNotificationResponseReceivedListener(() => open());
   const last = Notifications.getLastNotificationResponse();
   if (last) {

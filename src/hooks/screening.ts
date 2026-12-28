@@ -18,6 +18,7 @@ export const screeningKeys = {
   all: ['screening'] as const,
   history: () => [...screeningKeys.all, 'history'] as const,
   questionnaire: (type: QuestionnaireType) => [...screeningKeys.all, 'questionnaire', type] as const,
+  results: () => [...screeningKeys.all, 'results'] as const,
   trend: (type: QuestionnaireType) => [...screeningKeys.all, 'trend', type] as const,
 };
 
@@ -45,8 +46,10 @@ export function useSubmitQuestionnaire(type: QuestionnaireType) {
     mutationFn: async ({ answers, assisted = false }: { answers: number[]; assisted?: boolean }) =>
       (await api.post<QuestionnaireResponse>(`/questionnaire/${type}/submit`, { answers, assisted })).data,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: screeningKeys.history() });
+      queryClient.invalidateQueries({ queryKey: screeningKeys.results() });
       queryClient.invalidateQueries({ queryKey: screeningKeys.trend(type) });
+      // A pathway summary shows the latest questionnaire: without this it kept saying "Not taken yet".
+      queryClient.invalidateQueries({ queryKey: ['pathway', 'summary'] });
       queryClient.invalidateQueries({ queryKey: ['cbt', 'suggestions'] });
     },
   });
@@ -105,6 +108,14 @@ export function useTranscribe() {
   return useMutation({
     mutationFn: async (input: { audio: string; language?: string }) =>
       (await api.post<Transcription>('/screening/transcribe', input, { timeout: VOICE_TIMEOUT_MS })).data,
+  });
+}
+
+/** Every questionnaire result, newest first, each with what its score means. */
+export function useQuestionnaireHistory() {
+  return useQuery({
+    queryKey: screeningKeys.results(),
+    queryFn: async () => (await api.get<QuestionnaireResponse[]>('/questionnaire/history')).data,
   });
 }
 

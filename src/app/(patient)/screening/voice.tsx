@@ -141,12 +141,12 @@ export default function VoiceScreen() {
           </Reveal>
           <Reveal index={4}>
             <Text variant="small" className="text-center text-primary-strong">
-              Saved. This counts toward your next risk indicator for 24 hours.
+              Saved. It counts towards the combined indicator for 24 hours.
             </Text>
           </Reveal>
           <Reveal index={5}>
             <View className="gap-3">
-              <Button title="Get my risk indicator" onPress={() => router.replace('/screening/results')} />
+              <Button title="See combined indicator" onPress={() => router.replace('/screening/combined')} />
               <Button title="Record again" variant="ghost" onPress={reset} />
             </View>
           </Reveal>

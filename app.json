@@ -20,6 +20,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.brainhealth.mobile",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
@@ -37,7 +38,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F5F7F4",
+          "backgroundColor": "#F0EBE6",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }

@@ -8,6 +8,7 @@ import type {
   ErpPlan,
   ErpProgress,
   MoodLog,
+  ThinkingPattern,
   Pathway,
   PathwayAnswer,
   PathwayAssessmentItem,
@@ -84,6 +85,14 @@ export function useAddActivityEntry(exerciseId: string) {
   return useMutation({
     mutationFn: async (answers: ActivityAnswers) => (await api.post<ActivityEntry>(`/cbt/${exerciseId}/entries`, { answers })).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [...pathwayKeys.all, 'entries'] }),
+  });
+}
+
+/** Suggests common thinking patterns for one written thought. Nothing is stored. */
+export function useSpotThinkingPattern() {
+  return useMutation({
+    mutationFn: async (input: { thought: string; situation?: string }) =>
+      (await api.post<{ patterns: ThinkingPattern[]; crisisSupport?: string }>('/cbt/thinking-pattern', input, { timeout: 25_000 })).data,
   });
 }
 

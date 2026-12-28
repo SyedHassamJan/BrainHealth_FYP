@@ -4,57 +4,58 @@ import type { EmotionLabel } from '@/types';
  * Design tokens. LIGHT values must match src/global.css; DARK values are applied
  * at runtime through NativeWind's VariableContextProvider (see ThemeProvider).
  *
- * Intent: calm on sight. Soft sage and mist, deep blue-grey text (never pure
- * black), lavender and peach as gentle accents, and NO red on support
- * surfaces: help is offered warmly, not announced as an alarm.
+ * The same brand as the website (brainhealth-frontend/src/app/globals.css): warm
+ * beige, near-black text, royal blue, and flat pink, orange and lime accents.
+ * `lavender` is the website's pink family, darkened where it has to be readable
+ * as an icon. NO red on support surfaces: help is offered warmly.
  */
 export type ColorScheme = 'light' | 'dark';
 
 export const palette = {
   light: {
-    canvas: '#f5f7f4',
+    canvas: '#f0ebe6',
     surface: '#ffffff',
-    sunken: '#eef2ef',
-    line: '#e1e8e4',
-    ink: '#26363d',
-    inkSoft: '#5f7278',
-    inkFaint: '#94a4a8',
-    primary: '#5b9a90',
-    primaryStrong: '#467f76',
-    primarySoft: '#e2f0ed',
+    sunken: '#e8e1da',
+    line: '#ddd5cc',
+    ink: '#1a1a1a',
+    inkSoft: '#555555',
+    inkFaint: '#767069',
+    primary: '#4b69f0',
+    primaryStrong: '#3452d1',
+    primarySoft: '#e0e6fd',
     primaryInk: '#ffffff',
-    lavender: '#9a8fcb',
-    lavenderSoft: '#eeebf8',
-    peach: '#e9b79a',
-    peachSoft: '#fbefe6',
-    rose: '#c58585',
-    roseSoft: '#f7e6e4',
-    sage: '#7fb08a',
-    sageSoft: '#e6f2e8',
+    lavender: '#9c4fb3',
+    lavenderSoft: '#f7dffb',
+    peach: '#f5693c',
+    peachSoft: '#fde3d8',
+    rose: '#a0325a',
+    roseSoft: '#f6dce6',
+    sage: '#29725f',
+    sageSoft: '#e6fab9',
     support: '#fbf0ea',
     supportLine: '#f1d9cc',
     supportInk: '#7a4b3c',
   },
   dark: {
-    canvas: '#101719',
-    surface: '#182225',
-    sunken: '#1f2b2f',
-    line: '#2a383d',
-    ink: '#e7efec',
-    inkSoft: '#a7bbb8',
-    inkFaint: '#6f8489',
-    primary: '#7dbbb0',
-    primaryStrong: '#5fa095',
-    primarySoft: '#1f3431',
-    primaryInk: '#0f1a1a',
-    lavender: '#b3a9e0',
-    lavenderSoft: '#272437',
-    peach: '#e7b597',
-    peachSoft: '#33261f',
-    rose: '#d69a9a',
-    roseSoft: '#352222',
-    sage: '#8fc79b',
-    sageSoft: '#1f3125',
+    canvas: '#161412',
+    surface: '#22201d',
+    sunken: '#2d2a26',
+    line: '#3d3832',
+    ink: '#f5f0ea',
+    inkSoft: '#c2b9af',
+    inkFaint: '#968d83',
+    primary: '#82a0ff',
+    primaryStrong: '#a8bcff',
+    primarySoft: '#262f55',
+    primaryInk: '#10163a',
+    lavender: '#f0befa',
+    lavenderSoft: '#3d2a43',
+    peach: '#ff9a78',
+    peachSoft: '#452a1f',
+    rose: '#ee9dbb',
+    roseSoft: '#44232f',
+    sage: '#a9dd8f',
+    sageSoft: '#27381f',
     support: '#2e2420',
     supportLine: '#4a372f',
     supportInk: '#f0cdbb',
@@ -77,31 +78,27 @@ export const cssVars: Record<ColorScheme, Record<string, string>> = {
 
 /** Custom font files are one family per weight, so weights are separate names. */
 export const fonts = {
-  heading: 'Fraunces_400Regular',
-  headingMedium: 'Fraunces_500Medium',
-  body: 'Nunito_400Regular',
-  bodyMedium: 'Nunito_500Medium',
-  bodySemibold: 'Nunito_600SemiBold',
-  bodyBold: 'Nunito_700Bold',
+  display: 'Epilogue_900Black',
+  heading: 'Epilogue_800ExtraBold',
+  headingMedium: 'Epilogue_700Bold',
+  body: 'DMSans_400Regular',
+  bodyMedium: 'DMSans_500Medium',
+  bodySemibold: 'DMSans_600SemiBold',
+  bodyBold: 'DMSans_700Bold',
 } as const;
 
-/** Very soft, tinted shadow (never a hard grey drop shadow). */
+/** The website's page-transition colours, used by the scribble. */
+export const scribbleColors = ['#4b69f0', '#29725f', '#f0befa', '#f5693c', '#3452d1'] as const;
+
+/** A whisper of a shadow: the website's cards are flat. */
 export const softShadow = {
-  shadowColor: '#2b4a45',
+  shadowColor: '#3a2f25',
   shadowOffset: { width: 0, height: 6 },
-  shadowOpacity: 0.07,
-  shadowRadius: 18,
-  elevation: 2,
+  shadowOpacity: 0.05,
+  shadowRadius: 14,
+  elevation: 1,
 } as const;
 
-/** A faint coloured halo under the main action, so it feels lit from within rather than stamped on. */
-export const glowShadow = {
-  shadowColor: '#467f76',
-  shadowOffset: { width: 0, height: 8 },
-  shadowOpacity: 0.28,
-  shadowRadius: 16,
-  elevation: 4,
-} as const;
 
 export const emotions: Record<EmotionLabel, { label: string; tint: string }> = {
   joy: { label: 'Joyful', tint: '#f6e3a6' },

@@ -46,7 +46,7 @@ export default function JournalDetailScreen() {
 
         <Reveal index={0}>
           <Card className="gap-4">
-            <EmotionDot emotion={e.detectedEmotion} />
+            {e.isCrisis ? null : <EmotionDot emotion={e.detectedEmotion} />}
             <Text variant="body" selectable>
               {e.content}
             </Text>

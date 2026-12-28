@@ -39,7 +39,7 @@ describe('describeChange', () => {
 
 describe('toPathway', () => {
   it('accepts the three pathways only', () => {
-    expect(toPathway('PSYCHOSIS')).toBe('PSYCHOSIS');
+    expect(toPathway('PSYCHOSIS')).toBeUndefined();
     expect(toPathway('index')).toBeUndefined();
     expect(toPathway(undefined)).toBeUndefined();
   });

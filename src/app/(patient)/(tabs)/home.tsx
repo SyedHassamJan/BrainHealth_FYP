@@ -5,11 +5,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { BreathePrompt } from '@/components/home/BreathePrompt';
+import { EnjoyPrompt } from '@/components/home/EnjoyPrompt';
 import { MoodCheckIn } from '@/components/home/MoodCheckIn';
 import { WeekInsights } from '@/components/home/WeekInsights';
 import { Card } from '@/components/ui/Card';
 import { IconBubble } from '@/components/ui/feedback';
 import { Reveal } from '@/components/ui/motion';
+import { Squiggle } from '@/components/ui/Scribble';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { useAuth } from '@/hooks/auth';
@@ -52,7 +54,10 @@ export default function HomeScreen() {
       <Reveal index={0}>
         <View className="gap-1.5 pt-2">
           <Text variant="small">{greeting()}</Text>
-          <Text variant="display">{firstName(user?.name) || 'Welcome'}</Text>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Text variant="display">{firstName(user?.name) || 'Welcome'}</Text>
+            <Squiggle />
+          </View>
           <Text variant="body" className="text-ink-soft">
             How are you arriving today?
           </Text>
@@ -74,6 +79,8 @@ export default function HomeScreen() {
           <WeekInsights />
         </TourTarget>
       </Reveal>
+
+      <EnjoyPrompt />
 
       <Reveal index={4}>
         <View className="flex-row gap-3">

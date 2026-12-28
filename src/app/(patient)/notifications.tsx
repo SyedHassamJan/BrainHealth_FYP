@@ -18,7 +18,7 @@ type IconType = ComponentType<{ size?: number; color?: string; strokeWidth?: num
 const byType = (type: string): { icon: IconType; tone: 'primary' | 'lavender' | 'peach' } => {
   if (type === 'CRISIS_DETECTED') return { icon: HeartHandshake, tone: 'peach' };
   if (type.startsWith('APPOINTMENT')) return { icon: Calendar, tone: 'lavender' };
-  if (type === 'REPORT_SENT') return { icon: Mail, tone: 'primary' };
+  if (type === 'REPORT_SENT' || type === 'GUARDIAN_TOLD') return { icon: Mail, tone: 'primary' };
   if (type.startsWith('GUARDIAN')) return { icon: Users, tone: 'lavender' };
   if (type === 'PATHWAY_REVIEWED') return { icon: ClipboardCheck, tone: 'primary' };
   return { icon: Bell, tone: 'primary' };

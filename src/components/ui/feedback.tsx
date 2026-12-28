@@ -89,7 +89,7 @@ export function EmptyState({
           {message}
         </Text>
       ) : null}
-      {action}
+      {action ? <View className="self-center">{action}</View> : null}
     </View>
   );
 }

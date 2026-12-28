@@ -33,7 +33,14 @@ export function EntryCard({ entry, onPress }: { entry: JournalEntry; onPress: ()
         {snippet(entry.content, 160)}
       </Text>
       <View className="flex-row items-center justify-between">
-        <EmotionDot emotion={entry.detectedEmotion} />
+        {/* A tone label like "Anxious" would play down an entry like this, so support takes its place. */}
+        {entry.isCrisis ? (
+          <Text variant="small" className="text-support-ink">
+            Support is here for you
+          </Text>
+        ) : (
+          <EmotionDot emotion={entry.detectedEmotion} />
+        )}
         {entry.therapistComment ? (
           <Text variant="small" className="text-primary-strong">
             Therapist note

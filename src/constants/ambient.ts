@@ -10,21 +10,21 @@ type Palette = {
 };
 
 /**
- * Colours for each scene. Muted on purpose (sage, misty blue, lavender): nothing
+ * Colours for each scene. The website's beige with faint washes of its blue, pink and lime: nothing
  * bright, nothing alarming. The scenes themselves are drawn in code
  * (AmbientBackground), so there are no media files to ship.
  */
 export const AMBIENT_PALETTES: Record<AmbientScene, { light: Palette; dark: Palette }> = {
   water: {
-    light: { sky: ['#e3f0ee', '#d5e9e6', '#e8f0e6'], glow: '#bfe0da', accent: '#7fb5ad' },
-    dark: { sky: ['#122328', '#15292c', '#172a25'], glow: '#2a5a5a', accent: '#6fa8a0' },
+    light: { sky: ['#f0ebe6', '#e4e8fb', '#f0ebe6'], glow: '#c9d4ff', accent: '#82a0ff' },
+    dark: { sky: ['#161412', '#1b2138', '#161412'], glow: '#33427e', accent: '#82a0ff' },
   },
   rain: {
-    light: { sky: ['#e4e9f1', '#dbe0ee', '#ebe7f4'], glow: '#c9cfe8', accent: '#8d97c4' },
-    dark: { sky: ['#131b27', '#181d2e', '#1d1b30'], glow: '#35406b', accent: '#8791c0' },
+    light: { sky: ['#f0ebe6', '#f5e3f3', '#f0ebe6'], glow: '#f0befa', accent: '#b98ac6' },
+    dark: { sky: ['#161412', '#291f2d', '#161412'], glow: '#573a60', accent: '#c79ad2' },
   },
   lake: {
-    light: { sky: ['#e9eef0', '#dcebee', '#e6f0e8'], glow: '#f2e6d6', accent: '#a7c7cb' },
-    dark: { sky: ['#101d24', '#132630', '#162821'], glow: '#4a4a3a', accent: '#6f9aa2' },
+    light: { sky: ['#f0ebe6', '#f0ebe6', '#eaf0d6'], glow: '#f6d3f9', accent: '#cfd8fb' },
+    dark: { sky: ['#161412', '#1a1b24', '#1b2017'], glow: '#4a3550', accent: '#3a4778' },
   },
 };
