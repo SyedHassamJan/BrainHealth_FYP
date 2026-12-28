@@ -24,23 +24,22 @@ The scoring and decision logic is rule-based. No model is trained in this projec
 | [`brainhealth-frontend/`](brainhealth-frontend) | Website | Next.js (App Router) | 3000 |
 | [`brainhealth-mobile/`](brainhealth-mobile) | Patient mobile app | React Native, Expo | 8081 |
 | [`brainhealth-ml-service/`](brainhealth-ml-service) | Internal face and voice service | Python, FastAPI | 8002 |
-| [`docs/`](docs) | System documentation, method, data policy, test report, UML | | |
 
 ## Running it
 
-Needs Node.js 22.13 or newer, Python 3.12 and a PostgreSQL database. Secrets are not in this repository; the environment variables are listed in [`docs/SYSTEM_DOCUMENTATION.md`](docs/SYSTEM_DOCUMENTATION.md).
+Needs Node.js 22.13 or newer, Python 3.12 and a PostgreSQL database. Secrets are not in this repository. `backend/.env` needs `DATABASE_URL`, `JWT_SECRET`, `REFRESH_JWT_SECRET`, `REFRESH_JWT_EXPIRES_IN`, `FRONTEND_URL`, `ML_SERVICE_URL` and `ML_SERVICE_KEY`. Chat, text analysis, email and Google sign-in also need the `GROQ_`, `HUGGINGFACE_`, `MAIL_` and `GOOGLE_` variables.
 
 ```bash
 # 1. API (create backend/.env first)
 cd backend
 npm install
 npx prisma generate
-npx prisma migrate deploy
+npx prisma db push          # on a new, empty database
 npm run seed:pathways
 npm run dev
 
 # 2. Website (set NEXT_PUBLIC_API_URL in brainhealth-frontend/.env.local)
-cd brainhealth-frontend
+cd ../brainhealth-frontend
 npm install
 npm run dev
 ```
