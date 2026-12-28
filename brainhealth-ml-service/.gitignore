@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+test_audio/*.m4a
+
+# runtime logs and model cache
+*.log
+.whisper_cache/
