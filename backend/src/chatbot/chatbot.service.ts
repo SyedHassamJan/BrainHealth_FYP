@@ -1,0 +1,219 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { NotificationService } from 'src/notification/notification.service';
+import { SendMessageDto } from './dto/send-message.dto';
+import { EmotionLabel } from 'src/types/enums';
+import { containsCrisisKeywords } from 'src/common/crisis';
+import { groqChat, type GroqMessage } from 'src/common/groq';
+import { Pathway } from 'src/types/enums';
+import { PATHWAYS } from 'src/pathway/pathway-content';
+import { buildSystemPrompt } from './chatbot-guidelines';
+import {
+  DEFAULT_EMOTION_MODEL,
+  hfModelUrl,
+  parseClassification,
+} from 'src/common/huggingface';
+
+const CRISIS_RESPONSE =
+  "🚨 I can sense you're going through something very serious. Your life matters deeply. Please reach out to the Umang helpline right now: **0317-4288665**. You can also book a session with one of our therapists on BrainHealth. You are not alone. 💙";
+
+@Injectable()
+export class ChatbotService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+  ) {}
+
+  /** A chat can be tied to a support pathway: the assistant then asks that pathway's neutral questions. */
+  async startSession(userId: string, pathway?: Pathway) {
+    const title = pathway ? `Talking about ${PATHWAYS[pathway].name.toLowerCase()}` : `Session ${new Date().toLocaleDateString()}`;
+    return this.prisma.chatSession.create({ data: { userId, title, pathway: pathway ?? null } });
+  }
+
+  async getMySessions(userId: string) {
+    return this.prisma.chatSession.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  // FIX 1 — Use findFirst with combined id+userId for atomic ownership check
+  async getSession(sessionId: string, userId: string) {
+    const session = await this.prisma.chatSession.findFirst({
+      where: { id: sessionId, userId },
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+    });
+    if (!session) throw new ForbiddenException('Access denied or session not found');
+    return session;
+  }
+
+  // FIX 1 — Use findFirst with combined id+userId for atomic ownership check
+  async deleteSession(sessionId: string, userId: string) {
+    const session = await this.prisma.chatSession.findFirst({
+      where: { id: sessionId, userId },
+    });
+    if (!session) throw new ForbiddenException('Access denied or session not found');
+    return this.prisma.chatSession.delete({ where: { id: sessionId } });
+  }
+
+  async sendMessage(userId: string, dto: SendMessageDto) {
+    // FIX 1 — Verify session belongs to user atomically
+    const session = await this.prisma.chatSession.findFirst({
+      where: { id: dto.sessionId, userId },
+    });
+    if (!session) throw new ForbiddenException('Access denied or session not found');
+
+    // 1. Detect emotion via HuggingFace (FIX 4 hardened version)
+    const { emotion, score } = await this.detectEmotion(dto.content);
+
+    // 2. Check crisis keywords
+    const isCrisis = this.checkCrisis(dto.content);
+
+    if (isCrisis) {
+      // Save crisis user message
+      await this.prisma.chatMessage.create({
+        data: {
+          sessionId: dto.sessionId,
+          role: 'user',
+          content: dto.content,
+          detectedEmotion: emotion,
+          emotionScore: score,
+          isCrisis: true,
+        },
+      });
+      // Save crisis assistant response
+      await this.prisma.chatMessage.create({
+        data: {
+          sessionId: dto.sessionId,
+          role: 'assistant',
+          content: CRISIS_RESPONSE,
+          isCrisis: true,
+        },
+      });
+      // Notify user
+      await this.notificationService.createNotification(
+        userId,
+        '🚨 Crisis Support',
+        'We noticed you may be in crisis. Please call Umang: 0317-4288665 or book a therapist session.',
+        'CRISIS_DETECTED',
+      );
+      await this.notificationService.alertSupporters(userId, 'chat', dto.content);
+      return {
+        reply: CRISIS_RESPONSE,
+        detectedEmotion: emotion,
+        emotionScore: score,
+        isCrisis: true,
+      };
+    }
+
+    // 3. Get conversation history for context: the LATEST 10 messages, oldest first
+    //    (fetch newest-first so `take` keeps the recent ones, then put them back in order)
+    const recent = await this.prisma.chatMessage.findMany({
+      where: { sessionId: dto.sessionId },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+    const history = recent.reverse();
+
+    const systemPrompt = buildSystemPrompt({
+      // The fallback label (model unavailable) carries no information: leave it out.
+      emotion: score > 0 && score !== 0.5 ? emotion : null,
+      emotionScore: score,
+      pathway: session.pathway,
+    });
+
+    const messages: GroqMessage[] = [
+      { role: 'system', content: systemPrompt },
+      ...history.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
+      { role: 'user', content: dto.content },
+    ];
+
+    let aiReply =
+      "I'm here for you. Could you tell me a little more about how you're feeling right now?";
+
+    try {
+      // 4. Groq (OpenAI-compatible chat completions) with the conversation so far
+      aiReply = await groqChat(messages);
+    } catch (err) {
+      // Graceful fallback: the model being down must never crash the endpoint.
+      console.error('Groq chat error:', (err as Error).message);
+    }
+
+    // 5. Save both messages to DB
+    await this.prisma.chatMessage.createMany({
+      data: [
+        {
+          sessionId: dto.sessionId,
+          role: 'user',
+          content: dto.content,
+          detectedEmotion: emotion,
+          emotionScore: score,
+          isCrisis: false,
+        },
+        {
+          sessionId: dto.sessionId,
+          role: 'assistant',
+          content: aiReply,
+        },
+      ],
+    });
+
+    return { reply: aiReply, detectedEmotion: emotion, emotionScore: score, isCrisis: false };
+  }
+
+  // FIX 4 — Hardened HuggingFace detection with response.ok + 503 + shape validation
+  private async detectEmotion(
+    text: string,
+  ): Promise<{ emotion: EmotionLabel; score: number }> {
+    try {
+      const response = await fetch(
+        hfModelUrl(process.env.HF_EMOTION_MODEL || DEFAULT_EMOTION_MODEL),
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${process.env.HUGGINGFACE_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ inputs: text }),
+        },
+      );
+
+      // HuggingFace cold start — model loading takes ~20s on first request
+      if (response.status === 503) {
+        console.warn('HuggingFace model loading, using fallback emotion');
+        return { emotion: EmotionLabel.neutral, score: 0.5 };
+      }
+
+      if (!response.ok) {
+        console.error(`HuggingFace API error: ${response.status}`);
+        return { emotion: EmotionLabel.neutral, score: 0.5 };
+      }
+
+      // Accepts both [[{label, score}, ...]] and [{label, score}, ...]
+      const top = parseClassification(await response.json())[0];
+      if (!top) {
+        return { emotion: EmotionLabel.neutral, score: 0.5 };
+      }
+
+      const emotionLabel = top.label.toLowerCase() as EmotionLabel;
+
+      // Validate returned label is in our known enum
+      const validEmotions = Object.values(EmotionLabel) as string[];
+      const safeEmotion = validEmotions.includes(emotionLabel)
+        ? emotionLabel
+        : EmotionLabel.neutral;
+
+      return { emotion: safeEmotion, score: top.score };
+    } catch {
+      return { emotion: EmotionLabel.neutral, score: 0 };
+    }
+  }
+
+  private checkCrisis(text: string): boolean {
+    return containsCrisisKeywords(text);
+  }
+}

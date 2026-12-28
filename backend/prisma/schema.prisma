@@ -1,0 +1,707 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  PATIENT
+  THERAPIST
+  GUARDIAN
+  ADMIN
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum SessionType {
+  ONLINE
+  IN_PERSON
+}
+
+enum EmotionLabel {
+  joy
+  sadness
+  anger
+  fear
+  disgust
+  surprise
+  neutral
+}
+
+enum ReportStatus {
+  GENERATED
+  SENT
+}
+
+enum ScreeningModality {
+  FACIAL
+  VOICE
+  TEXT
+}
+
+enum QuestionnaireType {
+  PHQ9
+  GAD7
+  OCIR
+  DASS21
+  MDQ
+  PQ16
+  HCL32
+}
+
+/// A disorder-specific support pathway. Screening support, never a diagnosis.
+enum Pathway {
+  OCD
+  BIPOLAR
+  PSYCHOSIS
+}
+
+/// Where a therapist's application stands. APPROVED is kept in sync with TherapistProfile.isVerified.
+enum VerificationStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TherapistDocumentKind {
+  CV
+  PHOTO
+}
+
+model User {
+  id                    String    @id @default(uuid())
+  email                 String    @unique
+  name                  String
+  password              String?
+  hashedRefreshToken    String?
+  role                  Role      @default(PATIENT)
+  profileImage          String?
+  phone                 String?
+  isActive              Boolean   @default(true)
+  /// Set when the patient finishes (or skips) the mobile guided tour, so it is shown only once.
+  onboardingCompletedAt DateTime?
+  /// Optional camera (facial-expression) input. Off: the camera screen is refused and facial signals carry no weight in the risk indicator.
+  cameraAnalysisEnabled Boolean   @default(true)
+  /// Set when the person proved they own the email (6-digit code, or Google). Password accounts cannot sign in until it is set.
+  emailVerifiedAt       DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  patientProfile          PatientProfile?
+  therapistProfile        TherapistProfile?
+  appointmentsAsPatient   Appointment[]            @relation("PatientAppointments")
+  appointmentsAsTherapist Appointment[]            @relation("TherapistAppointments")
+  journalEntries          JournalEntry[]
+  moodLogs                MoodLog[]
+  chatSessions            ChatSession[]
+  guardianLink            GuardianLink?            @relation("PatientGuardian")
+  reportsReceived         WeeklyReport[]           @relation("GuardianReports")
+  reportsAbout            WeeklyReport[]           @relation("PatientReports")
+  completedExercises      ExerciseCompletion[]
+  questionnaireResponses  QuestionnaireResponse[]
+  screeningSignals        ScreeningSignal[]
+  riskAssessments         RiskAssessment[]
+  connectionsAsPatient    TherapistConnection[]    @relation("PatientConnections")
+  connectionsAsTherapist  TherapistConnection[]    @relation("TherapistConnections")
+  pathwayAssessments      PathwayAssessment[]
+  activityEntries         ActivityEntry[]
+  erpPlansAsPatient       ErpPlan[]                @relation("ErpPatient")
+  erpPlansAsTherapist     ErpPlan[]                @relation("ErpTherapist")
+  guardianOf              GuardianLink[]           @relation("GuardianAccount")
+  observationsAbout       GuardianObservation[]    @relation("ObservedPatient")
+  observationsWritten     GuardianObservation[]    @relation("ObservingGuardian")
+  consents                Consent[]
+  pathwaysReviewed        PathwayAssessment[]      @relation("PathwayReviewer")
+  passwordResets          PasswordResetToken[]
+  pushTokens              PushToken[]
+  exerciseRecommendations ExerciseRecommendation[] @relation("RecommendedTo")
+  recommendationReviews   ExerciseRecommendation[] @relation("RecommendationReviewer")
+
+  @@map("users")
+}
+
+model PatientProfile {
+  id               String    @id @default(uuid())
+  userId           String    @unique
+  dateOfBirth      DateTime?
+  gender           String?
+  emergencyContact String?
+  conditions       String[]
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("patient_profiles")
+}
+
+model TherapistProfile {
+  id                 String             @id @default(uuid())
+  userId             String             @unique
+  bio                String?
+  specializations    String[]
+  qualifications     String[]
+  experienceYears    Int                @default(0)
+  profileImage       String?
+  consultationFee    Float?
+  availableDays      String[]
+  availableTimeFrom  String?
+  availableTimeTo    String?
+  rating             Float?             @default(0)
+  totalReviews       Int                @default(0)
+  isVerified         Boolean            @default(false)
+  whatsappNumber     String?
+  verificationStatus VerificationStatus @default(NOT_SUBMITTED)
+  submittedAt        DateTime?
+  reviewedAt         DateTime?
+  reviewNote         String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews   TherapistReview[]
+  documents TherapistDocument[]
+
+  @@map("therapist_profiles")
+}
+
+/// A patient's relationship with one therapist outside a booking: they tapped
+/// "Chat on WhatsApp" (contactedAt) and/or chose to share their records (sharedAt).
+/// sharedAt != null grants the therapist read access, like a confirmed appointment.
+model TherapistConnection {
+  id          String    @id @default(uuid())
+  patientId   String
+  therapistId String
+  contactedAt DateTime?
+  sharedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  patient   User @relation("PatientConnections", fields: [patientId], references: [id], onDelete: Cascade)
+  therapist User @relation("TherapistConnections", fields: [therapistId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, therapistId])
+  @@index([therapistId])
+  @@map("therapist_connections")
+}
+
+/// A file a therapist uploads for admin review (one current CV and one photo each).
+/// Stored in the database itself; never included in list queries.
+model TherapistDocument {
+  id                 String                @id @default(uuid())
+  therapistProfileId String
+  kind               TherapistDocumentKind
+  fileName           String
+  mimeType           String
+  size               Int
+  data               Bytes
+  createdAt          DateTime              @default(now())
+
+  therapistProfile TherapistProfile @relation(fields: [therapistProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([therapistProfileId, kind])
+  @@map("therapist_documents")
+}
+
+model GuardianLink {
+  id              String    @id @default(uuid())
+  patientId       String    @unique
+  guardianEmail   String
+  guardianName    String?
+  guardianPhone   String?
+  relationship    String?
+  isConfirmed     Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  /// The guardian's own BrainHealth account, set when they accept the patient's invite code.
+  guardianUserId  String?
+  /// One-time code the patient gives the guardian (stored uppercase); cleared once accepted.
+  inviteCode      String?   @unique
+  inviteExpiresAt DateTime?
+  acceptedAt      DateTime?
+  /// What the patient lets the guardian see (src/guardian/guardian-permissions.ts). Empty = nothing.
+  permissions     String[]  @default([])
+
+  patient  User  @relation("PatientGuardian", fields: [patientId], references: [id], onDelete: Cascade)
+  guardian User? @relation("GuardianAccount", fields: [guardianUserId], references: [id], onDelete: SetNull)
+
+  @@index([guardianUserId])
+  @@map("guardian_links")
+}
+
+model Appointment {
+  id             String            @id @default(uuid())
+  patientId      String
+  therapistId    String
+  scheduledAt    DateTime
+  duration       Int               @default(60)
+  sessionType    SessionType       @default(ONLINE)
+  status         AppointmentStatus @default(PENDING)
+  notes          String?
+  therapistNotes String?
+  meetingLink    String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  patient   User @relation("PatientAppointments", fields: [patientId], references: [id])
+  therapist User @relation("TherapistAppointments", fields: [therapistId], references: [id])
+
+  @@map("appointments")
+}
+
+model JournalEntry {
+  id               String        @id @default(uuid())
+  userId           String
+  title            String?
+  content          String
+  detectedEmotion  EmotionLabel?
+  emotionScore     Float?
+  isCrisis         Boolean       @default(false)
+  therapistComment String?
+  isReviewed       Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("journal_entries")
+}
+
+model MoodLog {
+  id              String        @id @default(uuid())
+  userId          String
+  mood            EmotionLabel
+  intensity       Int
+  note            String?
+  isCrisis        Boolean       @default(false)
+  /// Tone of the note from the emotion model (null: no note, or the model was unavailable). The chosen mood is never changed.
+  detectedEmotion EmotionLabel?
+  emotionScore    Float?
+  /// Bipolar pathway tracking (optional): energy 1-10 and hours slept last night.
+  energy          Int?
+  sleepHours      Float?
+  loggedAt        DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("mood_logs")
+}
+
+model ChatSession {
+  id        String    @id @default(uuid())
+  userId    String
+  title     String?
+  /// Set when the patient chose to talk through a support pathway: the assistant then asks that pathway's neutral questions.
+  pathway   Pathway?
+  createdAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id              String        @id @default(uuid())
+  sessionId       String
+  role            String
+  content         String
+  detectedEmotion EmotionLabel?
+  emotionScore    Float?
+  isCrisis        Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("chat_messages")
+}
+
+model CbtExercise {
+  id           String   @id @default(uuid())
+  title        String
+  description  String
+  category     String
+  steps        String[]
+  duration     Int?
+  difficulty   String   @default("beginner")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  /// Stable key for seeded pathway activities (e.g. "ocd-cycle-map"); null for admin-created exercises.
+  slug         String?  @unique
+  pathway      Pathway?
+  /// Form definition for a repeatable structured activity (see src/cbt/activity-fields.ts). Null: a plain step list.
+  fields       Json?
+  safetyNote   String?
+  /// "DRAFT" until a qualified clinician has reviewed the wording, then "CLINICIAN_REVIEWED".
+  reviewStatus String   @default("DRAFT")
+  /// Other-language text for display only, e.g. {"ur": {"title", "description", "safetyNote"}}. Answers stay keyed to the English fields.
+  translations Json?
+
+  completions     ExerciseCompletion[]
+  entries         ActivityEntry[]
+  recommendations ExerciseRecommendation[]
+
+  @@map("cbt_exercises")
+}
+
+model ExerciseCompletion {
+  id          String   @id @default(uuid())
+  userId      String
+  exerciseId  String
+  completedAt DateTime @default(now())
+  feedback    String?
+  rating      Int?
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise CbtExercise @relation(fields: [exerciseId], references: [id])
+
+  @@unique([userId, exerciseId])
+  @@map("exercise_completions")
+}
+
+model WeeklyReport {
+  id                  String        @id @default(uuid())
+  patientId           String
+  guardianId          String?
+  guardianEmail       String
+  weekStartDate       DateTime
+  weekEndDate         DateTime
+  dominantEmotion     EmotionLabel?
+  averageMoodScore    Float?
+  totalMoodLogs       Int           @default(0)
+  totalJournalEntries Int           @default(0)
+  crisisEventsCount   Int           @default(0)
+  totalChatSessions   Int           @default(0)
+  exercisesCompleted  Int           @default(0)
+  appointmentsHeld    Int           @default(0)
+  therapistSummary    String?
+  status              ReportStatus  @default(GENERATED)
+  sentAt              DateTime?
+  createdAt           DateTime      @default(now())
+
+  patient  User  @relation("PatientReports", fields: [patientId], references: [id])
+  guardian User? @relation("GuardianReports", fields: [guardianId], references: [id])
+
+  @@map("weekly_reports")
+}
+
+model TherapistReview {
+  id                 String   @id @default(uuid())
+  therapistProfileId String
+  patientId          String
+  rating             Int
+  comment            String?
+  createdAt          DateTime @default(now())
+
+  therapistProfile TherapistProfile @relation(fields: [therapistProfileId], references: [id])
+
+  @@map("therapist_reviews")
+}
+
+model Notification {
+  id            String   @id @default(uuid())
+  userId        String
+  title         String
+  message       String
+  type          String
+  isRead        Boolean  @default(false)
+  // Set on CRISIS_ALERT notifications sent to a therapist: the patient it is about.
+  relatedUserId String?
+  createdAt     DateTime @default(now())
+
+  @@index([userId, type, relatedUserId, createdAt])
+  @@map("notifications")
+}
+
+// Standardized self-report screening instruments (PHQ-9, GAD-7, OCI-R, DASS-21).
+// Scored by fixed published formulas — no AI involved. A result is a screening
+// result, not a diagnosis.
+model QuestionnaireResponse {
+  id             String            @id @default(uuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id])
+  type           QuestionnaireType
+  answers        Json // raw per-item answers
+  score          Int // computed total
+  severityLabel  String // per the instrument's published bands
+  subscores      Json? // DASS-21 (depression/anxiety/stress) and OCI-R subscales
+  /// PATIENT_REPORTED, or PATIENT_ASSISTED_ENTRY when someone helped read or enter the patient's own answers.
+  entryMode      String            @default("PATIENT_REPORTED")
+  /// Version of the item text + scoring rules used, so only like-for-like results are compared over time.
+  scoringVersion String            @default("1")
+  createdAt      DateTime          @default(now())
+
+  @@index([userId, createdAt])
+  @@map("questionnaire_responses")
+}
+
+// Derived signals from a single screening input (facial / voice / text).
+// Holds ONLY derived numbers and labels - never the image, audio, transcript
+// or typed text. Auto-deleted after 30 days (see SignalService).
+model ScreeningSignal {
+  id        String            @id @default(uuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id])
+  modality  ScreeningModality
+  payload   Json
+  createdAt DateTime          @default(now())
+
+  @@index([userId, createdAt])
+  @@map("screening_signals")
+}
+
+// Output of the rule-based fusion layer: a risk INDICATOR / screening result,
+// not a diagnosis and not the output of a trained model. A risk is null when
+// no relevant input was available (never a fake 0).
+model RiskAssessment {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  depressionRisk Int?
+  anxietyRisk    Int?
+  stressRisk     Int?
+  ocdRisk        Int?
+  crisisFlag     Boolean  @default(false)
+  confidence     String // "high" | "low" (low = no validated questionnaire behind a reported risk)
+  inputsUsed     String[]
+  breakdown      Json // per-condition, per-source contributions and recorded-but-unscored signals
+  computedAt     DateTime @default(now())
+
+  @@index([userId, computedAt])
+  @@map("risk_assessments")
+}
+
+/// One filled-in structured activity (repeatable: a patient can fill the same activity many times).
+model ActivityEntry {
+  id         String   @id @default(uuid())
+  userId     String
+  exerciseId String
+  answers    Json
+  /// A free-text answer matched the shared crisis check.
+  isCrisis   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise CbtExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("activity_entries")
+}
+
+/// A guided-question session for a pathway. Answers are the patient's own words (PATIENT_REPORTED).
+model PathwayAssessment {
+  id           String    @id @default(uuid())
+  userId       String
+  pathway      Pathway
+  /// [{questionId, answer}] — a skipped question is absent, never filled in.
+  answers      Json
+  safetyFlag   Boolean   @default(false)
+  /// information | routine_assessment | prompt_assessment | urgent_support
+  nextStep     String
+  /// PATIENT_REPORTED, or PATIENT_ASSISTED_ENTRY when someone helped read or enter the patient's own answers.
+  entryMode    String    @default("PATIENT_REPORTED")
+  createdAt    DateTime  @default(now())
+  /// PENDING until a linked clinician marks it REVIEWED (with an optional note).
+  reviewStatus String    @default("PENDING")
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewNote   String?
+
+  user     User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("PathwayReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("pathway_assessments")
+}
+
+/// Something a guardian noticed (observable only). Labelled guardian-reported; never treated as the patient's own report.
+model GuardianObservation {
+  id          String   @id @default(uuid())
+  patientId   String
+  guardianId  String
+  /// SLEEP | DAILY_FUNCTIONING | ACTIVITY | MOOD_BEHAVIOUR | OTHER
+  category    String
+  description String
+  observedOn  DateTime
+  isCrisis    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  patient  User @relation("ObservedPatient", fields: [patientId], references: [id], onDelete: Cascade)
+  guardian User @relation("ObservingGuardian", fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+  @@map("guardian_observations")
+}
+
+/// A record of what the patient agreed to share and with whom. Never edited: a change revokes the old row and adds a new one.
+model Consent {
+  id          String    @id @default(uuid())
+  patientId   String
+  /// GUARDIAN_SHARING | THERAPIST_SHARING
+  consentType String
+  /// The guardian or therapist the consent is for.
+  subjectId   String?
+  scope       Json
+  version     String
+  grantedAt   DateTime  @default(now())
+  revokedAt   DateTime?
+
+  patient User @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, grantedAt])
+  @@map("consents")
+}
+
+/// Who accessed or changed whose data. Written by the global AuditInterceptor; append-only.
+model AuditLog {
+  id            String   @id @default(uuid())
+  actorId       String?
+  actorRole     String?
+  /// e.g. "GET /pathway/patient/:patientId/assessments"
+  action        String
+  resourceType  String
+  /// The patient whose data it was, when there is one.
+  subjectUserId String?
+  /// "allowed" or "denied"
+  outcome       String
+  statusCode    Int?
+  createdAt     DateTime @default(now())
+
+  @@index([subjectUserId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/// An exposure and response prevention plan. Written by a linked therapist only; the app never designs exposure tasks.
+model ErpPlan {
+  id           String   @id @default(uuid())
+  patientId    String
+  therapistId  String
+  title        String
+  /// [{description, expectedDistress (0-10)}], easiest first.
+  steps        Json
+  instructions String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patient   User          @relation("ErpPatient", fields: [patientId], references: [id], onDelete: Cascade)
+  therapist User          @relation("ErpTherapist", fields: [therapistId], references: [id], onDelete: Cascade)
+  progress  ErpProgress[]
+
+  @@index([patientId])
+  @@map("erp_plans")
+}
+
+/// The patient's record of practising one step of their ERP plan.
+model ErpProgress {
+  id             String   @id @default(uuid())
+  planId         String
+  stepIndex      Int
+  distressBefore Int
+  distressAfter  Int
+  note           String?
+  isCrisis       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  plan ErpPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId, createdAt])
+  @@map("erp_progress")
+}
+
+/// A one-time password-reset code. Only a hash is stored; it expires quickly and allows a few attempts.
+/// One-time 6-digit email codes (only an Argon2 hash is stored). `purpose`: PASSWORD_RESET or EMAIL_VERIFY.
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  purpose   String    @default("PASSWORD_RESET")
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@map("password_reset_tokens")
+}
+
+/// A sign-up waiting for its emailed code. No User exists until the code is entered; rows older than a day are removed.
+model PendingSignup {
+  id           String   @id @default(uuid())
+  /// The address in lower case, so one inbox has one pending sign-up.
+  emailKey     String   @unique
+  email        String
+  name         String
+  passwordHash String
+  role         Role     @default(PATIENT)
+  inviteCode   String?
+  acceptTerms  Boolean  @default(false)
+  codeHash     String
+  attempts     Int      @default(0)
+  expiresAt    DateTime
+  sentAt       DateTime
+  createdAt    DateTime @default(now())
+
+  @@map("pending_signups")
+}
+
+/// Expo push token of a patient's device. Pushes carry no health content (see PushService).
+model PushToken {
+  id         String   @id @default(uuid())
+  userId     String
+  token      String   @unique
+  platform   String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_tokens")
+}
+
+/// A CBT exercise suggested to a patient by the transparent rules in src/cbt/recommendation-rules.ts.
+/// A clinician can mark each suggestion as appropriate or not; a "not appropriate" one is hidden from the patient.
+model ExerciseRecommendation {
+  id           String    @id @default(uuid())
+  userId       String
+  exerciseId   String
+  /// Rule ids that fired, e.g. ["phq9-moderate"]. A change of rules or evidence resets the review.
+  ruleIds      String[]
+  /// Plain-language reasons shown to the patient and the clinician.
+  reasons      Json
+  /// The records the rules used: [{kind, id, label}].
+  basedOn      Json
+  /// Fingerprint of ruleIds + basedOn ids; a change means new evidence.
+  basisKey     String
+  active       Boolean   @default(true)
+  /// PENDING, APPROPRIATE or NOT_APPROPRIATE.
+  reviewStatus String    @default("PENDING")
+  reviewNote   String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user     User        @relation("RecommendedTo", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User?       @relation("RecommendationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  exercise CbtExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, exerciseId])
+  @@map("exercise_recommendations")
+}
