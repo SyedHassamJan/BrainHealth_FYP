@@ -42,9 +42,20 @@ npm run dev
 cd ../brainhealth-frontend
 npm install
 npm run dev
+
+# 3. Face and voice service (set ML_SERVICE_KEY to the same value as the API)
+cd ../brainhealth-ml-service
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8002
+
+# 4. Mobile app (set EXPO_PUBLIC_API_URL in brainhealth-mobile/.env)
+cd ../brainhealth-mobile
+npm install
+npx expo start
 ```
 
-For the mobile app and the face and voice service, follow [`brainhealth-mobile/README.md`](brainhealth-mobile/README.md) and [`brainhealth-ml-service/README.md`](brainhealth-ml-service/README.md). Android development builds also need your own `google-services.json` in `brainhealth-mobile/`.
+Android development builds also need your own `google-services.json` in `brainhealth-mobile/`.
 
 ## Note on history
 
