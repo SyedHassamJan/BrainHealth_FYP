@@ -1,0 +1,73 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+
+@import "nativewind/theme";
+
+/*
+ * BrainHealth design tokens. They match the website: warm beige, near-black
+ * text, royal blue, flat pink/orange/lime accents, warm (never red) support
+ * surfaces, and generous rounding.
+ *
+ * NativeWind v5 needs every token declared twice: in @theme (so Tailwind
+ * generates the utility classes) and in :root (runtime defaults, the LIGHT
+ * values). The DARK values live in src/theme/tokens.ts and are applied at
+ * runtime with VariableContextProvider. Keep the two in sync.
+ */
+@theme {
+  --color-canvas: #f0ebe6;
+  --color-surface: #ffffff;
+  --color-sunken: #e8e1da;
+  --color-line: #ddd5cc;
+
+  --color-ink: #1a1a1a;
+  --color-ink-soft: #555555;
+  --color-ink-faint: #767069;
+
+  --color-primary: #4b69f0;
+  --color-primary-strong: #3452d1;
+  --color-primary-soft: #e0e6fd;
+  --color-primary-ink: #ffffff;
+
+  --color-lavender: #9c4fb3;
+  --color-lavender-soft: #f7dffb;
+  --color-peach: #f5693c;
+  --color-peach-soft: #fde3d8;
+  --color-rose: #a0325a;
+  --color-rose-soft: #f6dce6;
+  --color-sage: #29725f;
+  --color-sage-soft: #e6fab9;
+
+  --color-support: #fbf0ea;
+  --color-support-line: #f1d9cc;
+  --color-support-ink: #7a4b3c;
+}
+
+:root {
+  --color-canvas: #f0ebe6;
+  --color-surface: #ffffff;
+  --color-sunken: #e8e1da;
+  --color-line: #ddd5cc;
+
+  --color-ink: #1a1a1a;
+  --color-ink-soft: #555555;
+  --color-ink-faint: #767069;
+
+  --color-primary: #4b69f0;
+  --color-primary-strong: #3452d1;
+  --color-primary-soft: #e0e6fd;
+  --color-primary-ink: #ffffff;
+
+  --color-lavender: #9c4fb3;
+  --color-lavender-soft: #f7dffb;
+  --color-peach: #f5693c;
+  --color-peach-soft: #fde3d8;
+  --color-rose: #a0325a;
+  --color-rose-soft: #f6dce6;
+  --color-sage: #29725f;
+  --color-sage-soft: #e6fab9;
+
+  --color-support: #fbf0ea;
+  --color-support-line: #f1d9cc;
+  --color-support-ink: #7a4b3c;
+}
